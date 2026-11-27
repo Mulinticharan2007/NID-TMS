@@ -113,3 +113,67 @@ def test_port_scan_observations_are_cleaned_during_finalization(monkeypatch):
 
     assert active_key in detector.port_scan_tracker
     assert active_key in detector.port_scan_alerted
+
+
+
+def test_icmp_observations_and_alert_state_are_cleaned_during_finalization(
+    monkeypatch,
+):
+    fake_time = [datetime(2026, 1, 1, 12, 0, 0)]
+
+    class FakeDateTime:
+        @staticmethod
+        def now():
+            return fake_time[0]
+
+    monkeypatch.setattr(detector, "datetime", FakeDateTime)
+
+    monkeypatch.setattr(
+        detector,
+        "analyze_syn_anomalies",
+        lambda: None,
+    )
+
+    expired_source = "192.0.2.80"
+    active_source = "192.0.2.81"
+
+    monkeypatch.setattr(
+        detector,
+        "icmp_packets",
+        defaultdict(
+            deque,
+            {
+                expired_source: deque([
+                    fake_time[0] - timedelta(
+                        seconds=detector.ICMP_WINDOW_SECONDS + 1
+                    )
+                ]),
+                active_source: deque([
+                    fake_time[0]
+                ]),
+            },
+        ),
+    )
+
+    monkeypatch.setattr(
+        detector,
+        "icmp_alerted",
+        {expired_source, active_source},
+    )
+
+    monkeypatch.setattr(
+        detector,
+        "port_scan_tracker",
+        defaultdict(deque),
+    )
+    monkeypatch.setattr(detector, "port_scan_alerted", set())
+    monkeypatch.setattr(detector, "syn_attempts", defaultdict(deque))
+    monkeypatch.setattr(detector, "syn_ack_responses", defaultdict(deque))
+
+    detector.finalize_detection()
+
+    assert expired_source not in detector.icmp_packets
+    assert expired_source not in detector.icmp_alerted
+
+    assert active_source in detector.icmp_packets
+    assert active_source in detector.icmp_alerted

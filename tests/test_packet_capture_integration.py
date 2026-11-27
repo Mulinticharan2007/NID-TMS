@@ -569,3 +569,29 @@ def test_icmp_duplicate_alerts_are_suppressed_through_packet_capture(
     assert len(icmp_alerts) == 1
     assert icmp_alerts[0][0] == "MEDIUM"
     assert icmp_alerts[0][2] == source_ip
+
+
+def test_icmp_below_threshold_does_not_generate_alert(monkeypatch):
+    """Verify ICMP traffic below the threshold generates no alert."""
+
+    generated_alerts = prepare_icmp_capture_test(monkeypatch)
+
+    source_ip = "192.0.2.72"
+    destination_ip = "198.51.100.72"
+
+    for _ in range(detector.ICMP_THRESHOLD - 1):
+        packet = (
+            IP(src=source_ip, dst=destination_ip)
+            / ICMP()
+        )
+
+        packet_capture.show_packet(packet)
+
+    icmp_alerts = [
+        alert
+        for alert in generated_alerts
+        if alert[4] == "ICMP Traffic"
+    ]
+
+    assert len(icmp_alerts) == 0
+    assert source_ip not in detector.icmp_alerted
