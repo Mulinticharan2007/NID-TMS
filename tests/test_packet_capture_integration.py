@@ -1,11 +1,15 @@
 
 from collections import defaultdict, deque
 
-from scapy.all import IP, TCP, UDP
+from scapy.all import IP, TCP, UDP, ICMP
 
 from capture import packet_capture
 from analyzer import intrusion_detector as detector
 
+
+# ============================================================
+# Basic packet capture integration tests
+# ============================================================
 
 def test_packet_processing_calls_all_components(monkeypatch):
     """Verify that a simulated packet reaches all processing components."""
@@ -189,13 +193,16 @@ def test_ip_behavior_alert_is_displayed(monkeypatch, capsys):
     assert "192.168.1.10" in output
 
 
+# ============================================================
+# Port scan integration test
+# ============================================================
+
 def test_port_scan_detected_through_packet_capture(
     monkeypatch,
     capsys,
 ):
     """Verify port scan detection through the complete packet callback."""
 
-    # Reset detector tracking state.
     monkeypatch.setattr(
         detector,
         "port_scan_tracker",
@@ -210,14 +217,12 @@ def test_port_scan_detected_through_packet_capture(
 
     generated_alerts = []
 
-    # Capture alerts without writing to the real database or log.
     monkeypatch.setattr(
         detector,
         "create_alert",
         lambda *args: generated_alerts.append(args),
     )
 
-    # Disable unrelated processing.
     monkeypatch.setattr(
         packet_capture,
         "process_packet",
@@ -230,7 +235,6 @@ def test_port_scan_detected_through_packet_capture(
         lambda packet: None,
     )
 
-    # Keep the real intrusion detector active.
     class FakeIPBehaviorAnalyzer:
         def process_packet(self, packet):
             return []
@@ -250,7 +254,6 @@ def test_port_scan_detected_through_packet_capture(
     source_ip = "192.0.2.50"
     destination_ip = "198.51.100.50"
 
-    # Send simulated SYN packets through show_packet().
     for port in range(
         2000,
         2000 + detector.PORT_SCAN_THRESHOLD,
@@ -262,7 +265,6 @@ def test_port_scan_detected_through_packet_capture(
 
         packet_capture.show_packet(packet)
 
-    # Verify that the real detector generated one port scan alert.
     port_scan_alerts = [
         alert
         for alert in generated_alerts
@@ -274,6 +276,10 @@ def test_port_scan_detected_through_packet_capture(
     assert source_ip in port_scan_alerts[0][1]
 
 
+# ============================================================
+# SYN anomaly integration test preparation
+# ============================================================
+
 def prepare_syn_capture_test(monkeypatch):
     """Prepare isolated detector state for SYN integration tests."""
 
@@ -282,21 +288,25 @@ def prepare_syn_capture_test(monkeypatch):
         "syn_attempts",
         defaultdict(deque),
     )
+
     monkeypatch.setattr(
         detector,
         "syn_ack_responses",
         defaultdict(deque),
     )
+
     monkeypatch.setattr(
         detector,
         "syn_anomaly_alerted",
         set(),
     )
+
     monkeypatch.setattr(
         detector,
         "port_scan_tracker",
         defaultdict(deque),
     )
+
     monkeypatch.setattr(
         detector,
         "port_scan_alerted",
@@ -342,6 +352,10 @@ def prepare_syn_capture_test(monkeypatch):
     return generated_alerts
 
 
+# ============================================================
+# SYN anomaly integration tests
+# ============================================================
+
 def test_syn_anomaly_detected_through_packet_capture(monkeypatch):
     """Verify unanswered SYN attempts generate an alert."""
 
@@ -350,7 +364,6 @@ def test_syn_anomaly_detected_through_packet_capture(monkeypatch):
     client_ip = "192.0.2.60"
     server_ip = "198.51.100.60"
 
-    # Send unique SYN sequences through the actual callback.
     for index in range(detector.SYN_THRESHOLD):
         packet = (
             IP(src=client_ip, dst=server_ip)
@@ -364,7 +377,6 @@ def test_syn_anomaly_detected_through_packet_capture(monkeypatch):
 
         packet_capture.show_packet(packet)
 
-    # SYN analysis runs separately from packet processing.
     detector.analyze_syn_anomalies()
 
     syn_alerts = [
@@ -425,3 +437,135 @@ def test_matched_syn_ack_prevents_anomaly_through_packet_capture(
     ]
 
     assert not syn_alerts
+
+
+# ============================================================
+# ICMP integration test preparation
+# ============================================================
+
+def prepare_icmp_capture_test(monkeypatch):
+    """Prepare isolated detector state for ICMP integration tests."""
+
+    monkeypatch.setattr(
+        detector,
+        "icmp_packets",
+        defaultdict(deque),
+    )
+
+    monkeypatch.setattr(
+        detector,
+        "icmp_alerted",
+        set(),
+    )
+
+    monkeypatch.setattr(
+        detector,
+        "port_scan_tracker",
+        defaultdict(deque),
+    )
+
+    monkeypatch.setattr(
+        detector,
+        "port_scan_alerted",
+        set(),
+    )
+
+    generated_alerts = []
+
+    monkeypatch.setattr(
+        detector,
+        "create_alert",
+        lambda *args: generated_alerts.append(args),
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "process_packet",
+        lambda packet: None,
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "save_packet",
+        lambda packet: None,
+    )
+
+    class FakeIPBehaviorAnalyzer:
+        def process_packet(self, packet):
+            return []
+
+    monkeypatch.setattr(
+        packet_capture,
+        "ip_behavior_analyzer",
+        FakeIPBehaviorAnalyzer(),
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "last_save_time",
+        packet_capture.time.time(),
+    )
+
+    return generated_alerts
+
+
+# ============================================================
+# ICMP integration tests
+# ============================================================
+
+def test_icmp_alert_detected_through_packet_capture(monkeypatch):
+    """Verify high-volume ICMP traffic generates an alert."""
+
+    generated_alerts = prepare_icmp_capture_test(monkeypatch)
+
+    source_ip = "192.0.2.70"
+    destination_ip = "198.51.100.70"
+
+    for _ in range(detector.ICMP_THRESHOLD):
+        packet = (
+            IP(src=source_ip, dst=destination_ip)
+            / ICMP()
+        )
+
+        packet_capture.show_packet(packet)
+
+    icmp_alerts = [
+        alert
+        for alert in generated_alerts
+        if alert[4] == "ICMP Traffic"
+    ]
+
+    assert len(icmp_alerts) == 1
+    assert icmp_alerts[0][0] == "MEDIUM"
+    assert icmp_alerts[0][2] == source_ip
+    assert icmp_alerts[0][3] == destination_ip
+    assert "High ICMP traffic detected" in icmp_alerts[0][1]
+
+
+def test_icmp_duplicate_alerts_are_suppressed_through_packet_capture(
+    monkeypatch,
+):
+    """Verify repeated ICMP traffic does not create duplicate alerts."""
+
+    generated_alerts = prepare_icmp_capture_test(monkeypatch)
+
+    source_ip = "192.0.2.71"
+    destination_ip = "198.51.100.71"
+
+    for _ in range(detector.ICMP_THRESHOLD + 5):
+        packet = (
+            IP(src=source_ip, dst=destination_ip)
+            / ICMP()
+        )
+
+        packet_capture.show_packet(packet)
+
+    icmp_alerts = [
+        alert
+        for alert in generated_alerts
+        if alert[4] == "ICMP Traffic"
+    ]
+
+    assert len(icmp_alerts) == 1
+    assert icmp_alerts[0][0] == "MEDIUM"
+    assert icmp_alerts[0][2] == source_ip
