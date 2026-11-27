@@ -272,3 +272,156 @@ def test_port_scan_detected_through_packet_capture(
     assert len(port_scan_alerts) == 1
     assert port_scan_alerts[0][0] == "HIGH"
     assert source_ip in port_scan_alerts[0][1]
+
+
+def prepare_syn_capture_test(monkeypatch):
+    """Prepare isolated detector state for SYN integration tests."""
+
+    monkeypatch.setattr(
+        detector,
+        "syn_attempts",
+        defaultdict(deque),
+    )
+    monkeypatch.setattr(
+        detector,
+        "syn_ack_responses",
+        defaultdict(deque),
+    )
+    monkeypatch.setattr(
+        detector,
+        "syn_anomaly_alerted",
+        set(),
+    )
+    monkeypatch.setattr(
+        detector,
+        "port_scan_tracker",
+        defaultdict(deque),
+    )
+    monkeypatch.setattr(
+        detector,
+        "port_scan_alerted",
+        set(),
+    )
+
+    generated_alerts = []
+
+    monkeypatch.setattr(
+        detector,
+        "create_alert",
+        lambda *args: generated_alerts.append(args),
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "process_packet",
+        lambda packet: None,
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "save_packet",
+        lambda packet: None,
+    )
+
+    class FakeIPBehaviorAnalyzer:
+        def process_packet(self, packet):
+            return []
+
+    monkeypatch.setattr(
+        packet_capture,
+        "ip_behavior_analyzer",
+        FakeIPBehaviorAnalyzer(),
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "last_save_time",
+        packet_capture.time.time(),
+    )
+
+    return generated_alerts
+
+
+def test_syn_anomaly_detected_through_packet_capture(monkeypatch):
+    """Verify unanswered SYN attempts generate an alert."""
+
+    generated_alerts = prepare_syn_capture_test(monkeypatch)
+
+    client_ip = "192.0.2.60"
+    server_ip = "198.51.100.60"
+
+    # Send unique SYN sequences through the actual callback.
+    for index in range(detector.SYN_THRESHOLD):
+        packet = (
+            IP(src=client_ip, dst=server_ip)
+            / TCP(
+                sport=46000,
+                dport=443,
+                flags="S",
+                seq=5000 + index,
+            )
+        )
+
+        packet_capture.show_packet(packet)
+
+    # SYN analysis runs separately from packet processing.
+    detector.analyze_syn_anomalies()
+
+    syn_alerts = [
+        alert
+        for alert in generated_alerts
+        if alert[4] == "SYN Anomaly"
+    ]
+
+    assert len(syn_alerts) == 1
+    assert syn_alerts[0][0] == "MEDIUM"
+    assert syn_alerts[0][2] == client_ip
+    assert syn_alerts[0][3] == server_ip
+
+
+def test_matched_syn_ack_prevents_anomaly_through_packet_capture(
+    monkeypatch,
+):
+    """Verify correctly matched SYN-ACK responses prevent an alert."""
+
+    generated_alerts = prepare_syn_capture_test(monkeypatch)
+
+    client_ip = "192.0.2.61"
+    server_ip = "198.51.100.61"
+
+    for index in range(detector.SYN_THRESHOLD):
+        sequence = 6000 + index
+
+        syn_packet = (
+            IP(src=client_ip, dst=server_ip)
+            / TCP(
+                sport=47000,
+                dport=443,
+                flags="S",
+                seq=sequence,
+            )
+        )
+
+        syn_ack_packet = (
+            IP(src=server_ip, dst=client_ip)
+            / TCP(
+                sport=443,
+                dport=47000,
+                flags="SA",
+                seq=8000 + index,
+                ack=sequence + 1,
+            )
+        )
+
+        packet_capture.show_packet(syn_packet)
+        packet_capture.show_packet(syn_ack_packet)
+
+    detector.analyze_syn_anomalies()
+
+    syn_alerts = [
+        alert
+        for alert in generated_alerts
+        if alert[4] == "SYN Anomaly"
+    ]
+
+    assert not syn_alerts
