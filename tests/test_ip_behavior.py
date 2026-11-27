@@ -392,3 +392,165 @@ def test_observation_exactly_at_window_boundary_is_retained(analyzer):
 
     assert stats["packet_count"] == 2
     assert stats["unique_destination_ips"] == 2
+
+
+
+def test_source_ip_observations_are_isolated(analyzer):
+    """Verify traffic from one source does not affect another source's count."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for _ in range(2):
+        analyzer.process_packet(
+            IP(src="192.168.1.10", dst="192.168.1.20") / UDP(dport=53),
+            current_time=now,
+        )
+        analyzer.process_packet(
+            IP(src="192.168.1.11", dst="192.168.1.20") / UDP(dport=53),
+            current_time=now,
+        )
+
+    first_stats = analyzer.get_source_statistics("192.168.1.10")
+    second_stats = analyzer.get_source_statistics("192.168.1.11")
+
+    assert first_stats["packet_count"] == 2
+    assert second_stats["packet_count"] == 2
+
+    analyzer.process_packet(
+        IP(src="192.168.1.10", dst="192.168.1.20") / UDP(dport=53),
+        current_time=now,
+    )
+
+    first_stats = analyzer.get_source_statistics("192.168.1.10")
+    second_stats = analyzer.get_source_statistics("192.168.1.11")
+
+    assert first_stats["packet_count"] == 3
+    assert second_stats["packet_count"] == 2
+
+    assert any(
+        alert["alert_type"] == "High Packet Rate"
+        and alert["source_ip"] == "192.168.1.10"
+        for alert in analyzer.generated_alerts
+    )
+
+    assert not any(
+        alert["alert_type"] == "High Packet Rate"
+        and alert["source_ip"] == "192.168.1.11"
+        for alert in analyzer.generated_alerts
+    )
+
+
+def test_multiple_sources_can_trigger_alerts_independently(analyzer):
+    """Verify two source IPs can trigger alerts at the same time."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for _ in range(3):
+        analyzer.process_packet(
+            IP(src="192.168.1.10", dst="192.168.1.20") / UDP(dport=53),
+            current_time=now,
+        )
+
+        analyzer.process_packet(
+            IP(src="192.168.1.11", dst="192.168.1.20") / UDP(dport=53),
+            current_time=now,
+        )
+
+    high_rate_alerts = [
+        alert for alert in analyzer.generated_alerts
+        if alert["alert_type"] == "High Packet Rate"
+    ]
+
+    assert len(high_rate_alerts) == 2
+    assert {
+        alert["source_ip"] for alert in high_rate_alerts
+    } == {"192.168.1.10", "192.168.1.11"}
+
+
+def test_repeated_syn_to_same_port_counts_packets_not_unique_ports(analyzer):
+    """Verify repeated SYNs count as packets but only one unique port."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    packet = (
+        IP(src="192.168.1.10", dst="192.168.1.20")
+        / TCP(dport=443, flags="S")
+    )
+
+    for _ in range(3):
+        analyzer.process_packet(packet, current_time=now)
+
+    stats = analyzer.get_source_statistics("192.168.1.10")
+
+    assert stats["packet_count"] == 3
+    assert stats["unique_destination_ports"] == 1
+
+    assert any(
+        alert["alert_type"] == "High Packet Rate"
+        for alert in analyzer.generated_alerts
+    )
+
+    assert not any(
+        alert["alert_type"] == "Port Scan Behaviour"
+        for alert in analyzer.generated_alerts
+    )
+
+
+def test_port_scan_alert_metadata_and_risk_score(analyzer):
+    """Verify port scan alerts contain the expected metadata and risk score."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for port in (22, 80, 443):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / TCP(dport=port, flags="S")
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    port_scan_alerts = [
+        alert for alert in analyzer.generated_alerts
+        if alert["alert_type"] == "Port Scan Behaviour"
+    ]
+
+    assert len(port_scan_alerts) == 1
+
+    alert = port_scan_alerts[0]
+
+    assert alert["severity"] == "HIGH"
+    assert alert["alert_type"] == "Port Scan Behaviour"
+    assert alert["source_ip"] == "192.168.1.10"
+    assert alert["destination_ip"] == "192.168.1.20"
+    assert alert["risk_score"] == 40
+    assert "3 unique destination ports" in alert["description"]
+
+def test_expired_cooldown_entries_are_removed(analyzer):
+    """Verify cooldown entries are removed after their cooldown expires."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    # Trigger a high packet-rate alert.
+    for _ in range(3):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / UDP(dport=53)
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    cooldown_key = ("192.168.1.10", "High Packet Rate")
+
+    assert cooldown_key in analyzer.last_alert_times
+
+    # Process another packet after the cooldown has expired.
+    later_time = now + timedelta(
+        seconds=analyzer.cooldown_seconds + 1
+    )
+
+    analyzer.process_packet(
+        IP(src="192.168.1.10", dst="192.168.1.20") / UDP(dport=53),
+        current_time=later_time,
+    )
+
+    assert cooldown_key not in analyzer.last_alert_times

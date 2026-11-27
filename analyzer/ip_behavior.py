@@ -33,13 +33,8 @@ class IPBehaviorAnalyzer:
         self.unique_destination_threshold = unique_destination_threshold
         self.cooldown_seconds = cooldown_seconds
 
-        # Each observation: (timestamp, destination IP, destination port)
         self.observations = defaultdict(deque)
-
-        # Last alert time for each (source IP, alert type).
         self.last_alert_times = {}
-
-        # Keep generated alerts available for inspection.
         self.generated_alerts = []
 
     def _remove_expired(self, source_ip, current_time):
@@ -52,6 +47,20 @@ class IPBehaviorAnalyzer:
         if not events:
             self.observations.pop(source_ip, None)
 
+    def _remove_expired_cooldowns(self, current_time):
+        """Remove cooldown entries whose cooldown period has expired."""
+
+        expired_keys = []
+
+        for key, last_alert_time in self.last_alert_times.items():
+            elapsed = (current_time - last_alert_time).total_seconds()
+
+            if elapsed >= self.cooldown_seconds:
+                expired_keys.append(key)
+
+        for key in expired_keys:
+            self.last_alert_times.pop(key, None)
+
     def _get_destination_port(self, packet):
         """Return the destination port only for initial TCP SYN packets."""
 
@@ -61,11 +70,9 @@ class IPBehaviorAnalyzer:
             is_syn = bool(flags & 0x02)
             is_ack = bool(flags & 0x10)
 
-            # Ignore SYN-ACK responses and established TCP traffic.
             if is_syn and not is_ack:
                 return int(packet[TCP].dport)
 
-        # UDP scanning is not classified by this TCP detector.
         return None
 
     def _send_alert(
@@ -122,6 +129,8 @@ class IPBehaviorAnalyzer:
 
         if current_time is None:
             current_time = datetime.now()
+
+        self._remove_expired_cooldowns(current_time)
 
         source_ip = packet[IP].src
         destination_ip = packet[IP].dst
