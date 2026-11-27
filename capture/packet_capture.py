@@ -32,7 +32,6 @@ SAVE_INTERVAL = 5
 SYN_ANALYSIS_INTERVAL = 1
 
 last_save_time = time.time()
-last_syn_analysis_time = time.time()
 
 
 # ============================================================
@@ -101,108 +100,99 @@ def show_packet(packet):
 
 
 # ============================================================
-# Start monitoring application
+# Main monitoring application
 # ============================================================
 
-print("=" * 80)
-print("NID-TMS - REAL-TIME NETWORK MONITOR")
-print("=" * 80)
+def main():
+    global last_save_time
 
+    last_save_time = time.time()
+    last_syn_analysis_time = time.time()
 
-# ============================================================
-# Initialize database
-# ============================================================
-
-try:
-    initialize_traffic_table()
-
-    print("Traffic record storage: enabled")
-
-except Exception as error:
-    print("Traffic storage initialization error:", error)
-    raise
-
-
-# ============================================================
-# Monitoring information
-# ============================================================
-
-print("Starting continuous network monitoring...")
-print(f"Network interface: {NETWORK_INTERFACE}")
-print("Traffic statistics: every 5 seconds")
-print("Intrusion detection: enabled")
-print("IP behaviour analysis: enabled")
-print("SYN anomaly analysis: approximately every 1 second")
-print("Press Q to stop monitoring.")
-print()
-
-
-# ============================================================
-# Main monitoring loop
-# ============================================================
-
-try:
-    while True:
-
-        # Capture packets for one second.
-        sniff(
-            iface=NETWORK_INTERFACE,
-            prn=show_packet,
-            timeout=1
-        )
-
-        # Evaluate SYN anomalies periodically.
-        current_time = time.time()
-
-        if (
-            current_time - last_syn_analysis_time
-            >= SYN_ANALYSIS_INTERVAL
-        ):
-            analyze_syn_anomalies()
-            last_syn_analysis_time = current_time
-
-        # Check whether the user pressed Q.
-        if msvcrt.kbhit():
-            key = msvcrt.getwch()
-
-            if key.lower() == "q":
-                print()
-                print("Stop requested by user.")
-                break
-
-
-# ============================================================
-# Keyboard interruption
-# ============================================================
-
-except KeyboardInterrupt:
-    print()
-    print("Ctrl+C received.")
-
-
-# ============================================================
-# Monitoring error handling
-# ============================================================
-
-except Exception as error:
-    print()
-    print("Monitoring error:", error)
-
-
-# ============================================================
-# Final cleanup
-# ============================================================
-
-finally:
-
-    # Perform final SYN anomaly analysis.
-    finalize_detection()
-
-    # Save final traffic statistics.
-    save_stats()
-
-    print()
     print("=" * 80)
-    print("Network monitoring stopped.")
-    print("Final traffic statistics saved.")
+    print("NID-TMS - REAL-TIME NETWORK MONITOR")
     print("=" * 80)
+
+    # Initialize database.
+    try:
+        initialize_traffic_table()
+
+        print("Traffic record storage: enabled")
+
+    except Exception as error:
+        print("Traffic storage initialization error:", error)
+        raise
+
+    # Monitoring information.
+    print("Starting continuous network monitoring...")
+    print(f"Network interface: {NETWORK_INTERFACE}")
+    print("Traffic statistics: every 5 seconds")
+    print("Intrusion detection: enabled")
+    print("IP behaviour analysis: enabled")
+    print("SYN anomaly analysis: approximately every 1 second")
+    print("Press Q to stop monitoring.")
+    print()
+
+    # Main monitoring loop.
+    try:
+        while True:
+
+            # Capture packets for one second.
+            sniff(
+                iface=NETWORK_INTERFACE,
+                prn=show_packet,
+                timeout=1
+            )
+
+            # Evaluate SYN anomalies periodically.
+            current_time = time.time()
+
+            if (
+                current_time - last_syn_analysis_time
+                >= SYN_ANALYSIS_INTERVAL
+            ):
+                analyze_syn_anomalies()
+                last_syn_analysis_time = current_time
+
+            # Check whether the user pressed Q.
+            if msvcrt.kbhit():
+                key = msvcrt.getwch()
+
+                if key.lower() == "q":
+                    print()
+                    print("Stop requested by user.")
+                    break
+
+    # Keyboard interruption.
+    except KeyboardInterrupt:
+        print()
+        print("Ctrl+C received.")
+
+    # Monitoring error handling.
+    except Exception as error:
+        print()
+        print("Monitoring error:", error)
+
+    # Final cleanup.
+    finally:
+
+        # Perform final SYN anomaly analysis.
+        finalize_detection()
+
+        # Save final traffic statistics.
+        save_stats()
+
+        print()
+        print("=" * 80)
+        print("Network monitoring stopped.")
+        print("Final traffic statistics saved.")
+        print("=" * 80)
+
+
+# ============================================================
+# Execute monitoring only when run directly.
+# Importing this module will NOT start packet capture.
+# ============================================================
+
+if __name__ == "__main__":
+    main()
