@@ -165,3 +165,45 @@ def test_repeated_syn_to_same_port_does_not_trigger_port_scan(
     assert not any(
         alert[4] == "Port Scan" for alert in generated_alerts
     )
+
+
+
+def test_port_scan_below_threshold_does_not_generate_alert(monkeypatch):
+    """Verify unique SYN ports below threshold do not trigger an alert."""
+
+    monkeypatch.setattr(
+        detector, "port_scan_tracker", defaultdict(deque)
+    )
+    monkeypatch.setattr(detector, "port_scan_alerted", set())
+
+    generated_alerts = []
+
+    monkeypatch.setattr(
+        detector,
+        "create_alert",
+        lambda *args: generated_alerts.append(args),
+    )
+
+    source_ip = "192.0.2.50"
+    destination_ip = "198.51.100.50"
+
+    for port in range(
+        2000,
+        2000 + detector.PORT_SCAN_THRESHOLD - 1,
+    ):
+        packet = (
+            IP(src=source_ip, dst=destination_ip)
+            / TCP(sport=42000, dport=port, flags="S")
+        )
+        detector.detect_suspicious(packet)
+
+    port_scan_alerts = [
+        alert
+        for alert in generated_alerts
+        if alert[4] == "Port Scan"
+    ]
+
+    assert len(port_scan_alerts) == 0
+
+    scan_target = (source_ip, destination_ip)
+    assert scan_target not in detector.port_scan_alerted

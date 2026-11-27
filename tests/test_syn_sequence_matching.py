@@ -1,4 +1,5 @@
-﻿from collections import defaultdict, deque
+﻿
+from collections import defaultdict, deque
 from datetime import datetime
 
 from scapy.all import IP, TCP
@@ -107,6 +108,30 @@ def test_retransmitted_syn_with_same_sequence_is_counted_once(monkeypatch):
 
     for _ in range(10):
         detector.detect_suspicious(packet)
+
+    detector.analyze_syn_anomalies()
+
+    assert not captured_alerts
+
+
+
+def test_sequence_number_overflow_is_matched_correctly(monkeypatch):
+    """Verify TCP sequence number matching handles 32-bit overflow."""
+
+    captured_alerts = prepare_detector(monkeypatch)
+
+    max_sequence = (2 ** 32) - 1
+
+    for index in range(10):
+        source_port = 44000 + index
+
+        detector.detect_suspicious(
+            make_syn(source_port, max_sequence)
+        )
+
+        detector.detect_suspicious(
+            make_syn_ack(source_port, 0)
+        )
 
     detector.analyze_syn_anomalies()
 
