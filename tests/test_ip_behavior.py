@@ -90,7 +90,6 @@ def test_multiple_ports_trigger_port_scan_alert(analyzer):
 def test_tcp_responses_do_not_trigger_port_scan_alert(analyzer):
     now = datetime(2026, 1, 1, 12, 0, 0)
 
-    # Simulate responses from a remote HTTPS server.
     for port in (64678, 64672, 64689):
         packet = (
             IP(
@@ -227,3 +226,169 @@ def test_expired_packets_are_removed(analyzer):
     assert stats["packet_count"] == 1
     assert stats["unique_destination_ips"] == 1
     assert stats["unique_destination_ports"] == 1
+
+
+# ---------------------------------------------------------
+# DAY 18 - IP BEHAVIOR DETECTION EDGE CASE TESTS
+# ---------------------------------------------------------
+
+
+def test_packet_rate_below_threshold_does_not_alert(analyzer):
+    """Verify packet rates below the threshold do not trigger alerts."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for _ in range(analyzer.packet_rate_threshold - 1):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / UDP(dport=53)
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    assert not any(
+        alert["alert_type"] == "High Packet Rate"
+        for alert in analyzer.generated_alerts
+    )
+
+
+def test_unique_ports_below_threshold_do_not_alert(analyzer):
+    """Verify fewer unique SYN ports than the threshold do not alert."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for port in (22, 80):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / TCP(dport=port, flags="S")
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    assert not any(
+        alert["alert_type"] == "Port Scan Behaviour"
+        for alert in analyzer.generated_alerts
+    )
+
+
+def test_unique_destinations_below_threshold_do_not_alert(analyzer):
+    """Verify fewer unique destination IPs do not trigger a host scan alert."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for destination in ("192.168.1.20", "192.168.1.21"):
+        packet = (
+            IP(src="192.168.1.10", dst=destination)
+            / UDP(dport=53)
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    assert not any(
+        alert["alert_type"] == "Host Scan Behaviour"
+        for alert in analyzer.generated_alerts
+    )
+
+
+def test_alert_can_repeat_at_exact_cooldown_boundary(analyzer):
+    """Verify an alert can repeat when the cooldown has fully elapsed."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for _ in range(3):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / UDP(dport=53)
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    for _ in range(3):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / UDP(dport=53)
+        )
+
+        analyzer.process_packet(
+            packet,
+            current_time=now + timedelta(
+                seconds=analyzer.cooldown_seconds
+            ),
+        )
+
+    high_rate_alerts = [
+        alert for alert in analyzer.generated_alerts
+        if alert["alert_type"] == "High Packet Rate"
+    ]
+
+    assert len(high_rate_alerts) == 2
+
+
+def test_cooldown_is_independent_for_different_alert_types(analyzer):
+    """Verify one alert type's cooldown does not block another type."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    # Trigger the high packet-rate alert.
+    for _ in range(3):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / UDP(dport=53)
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    # Trigger a port scan while the packet-rate cooldown is active.
+    for port in (22, 80, 443):
+        packet = (
+            IP(src="192.168.1.10", dst="192.168.1.20")
+            / TCP(dport=port, flags="S")
+        )
+
+        analyzer.process_packet(
+            packet,
+            current_time=now + timedelta(seconds=5),
+        )
+
+    high_rate_count = sum(
+        alert["alert_type"] == "High Packet Rate"
+        for alert in analyzer.generated_alerts
+    )
+
+    port_scan_count = sum(
+        alert["alert_type"] == "Port Scan Behaviour"
+        for alert in analyzer.generated_alerts
+    )
+
+    assert high_rate_count == 1
+    assert port_scan_count == 1
+
+
+def test_observation_exactly_at_window_boundary_is_retained(analyzer):
+    """Verify an observation exactly at the cutoff remains in the window."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    first_packet = (
+        IP(src="192.168.1.10", dst="192.168.1.20")
+        / UDP(dport=53)
+    )
+
+    analyzer.process_packet(first_packet, current_time=now)
+
+    boundary_packet = (
+        IP(src="192.168.1.10", dst="192.168.1.21")
+        / UDP(dport=53)
+    )
+
+    analyzer.process_packet(
+        boundary_packet,
+        current_time=now + timedelta(
+            seconds=analyzer.window_seconds
+        ),
+    )
+
+    stats = analyzer.get_source_statistics("192.168.1.10")
+
+    assert stats["packet_count"] == 2
+    assert stats["unique_destination_ips"] == 2
