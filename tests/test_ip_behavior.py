@@ -612,3 +612,35 @@ def test_ip_packet_without_tcp_layer_is_processed(analyzer):
     assert stats["packet_count"] == 1
     assert stats["unique_destination_ports"] == 0
     assert stats["unique_destination_ips"] == 1
+
+def test_inactive_source_observations_are_cleaned_periodically(analyzer):
+    """Verify expired observations from inactive IPs are removed."""
+
+    start_time = datetime(2026, 1, 1, 12, 0, 0)
+
+    # First source IP sends a packet.
+    packet_a = IP(
+        src="192.168.1.10",
+        dst="192.168.1.20",
+    ) / UDP(dport=53)
+
+    analyzer.process_packet(packet_a, current_time=start_time)
+
+    assert "192.168.1.10" in analyzer.observations
+
+    # A different source sends a packet after the 60-second cleanup interval.
+    later_time = start_time + timedelta(seconds=61)
+
+    packet_b = IP(
+        src="192.168.1.30",
+        dst="192.168.1.40",
+    ) / UDP(dport=53)
+
+    analyzer.process_packet(packet_b, current_time=later_time)
+
+    # The inactive source's expired observations should be removed.
+    assert "192.168.1.10" not in analyzer.observations
+
+    # The active source's new observation should remain.
+    assert "192.168.1.30" in analyzer.observations
+    assert len(analyzer.observations["192.168.1.30"]) == 1

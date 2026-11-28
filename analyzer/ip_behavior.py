@@ -26,12 +26,16 @@ class IPBehaviorAnalyzer:
         unique_port_threshold=IP_UNIQUE_PORT_THRESHOLD,
         unique_destination_threshold=IP_UNIQUE_DESTINATION_THRESHOLD,
         cooldown_seconds=IP_BEHAVIOR_ALERT_COOLDOWN_SECONDS,
+        cleanup_interval_seconds=60,
     ):
         self.window_seconds = window_seconds
         self.packet_rate_threshold = packet_rate_threshold
         self.unique_port_threshold = unique_port_threshold
         self.unique_destination_threshold = unique_destination_threshold
         self.cooldown_seconds = cooldown_seconds
+
+        self.cleanup_interval_seconds = cleanup_interval_seconds
+        self.last_observation_cleanup = None
 
         self.observations = defaultdict(deque)
         self.last_alert_times = {}
@@ -40,6 +44,8 @@ class IPBehaviorAnalyzer:
         self.generated_alerts = deque(maxlen=1000)
 
     def _remove_expired(self, source_ip, current_time):
+        """Remove expired observations for one source IP."""
+
         cutoff = current_time - timedelta(seconds=self.window_seconds)
         events = self.observations[source_ip]
 
@@ -48,6 +54,13 @@ class IPBehaviorAnalyzer:
 
         if not events:
             self.observations.pop(source_ip, None)
+
+    def _remove_expired_observations(self, current_time):
+        """Remove expired observations for all source IPs."""
+
+        # Use a snapshot because _remove_expired may delete dictionary entries.
+        for source_ip in list(self.observations):
+            self._remove_expired(source_ip, current_time)
 
     def _remove_expired_cooldowns(self, current_time):
         """Remove cooldown entries whose cooldown period has expired."""
@@ -141,12 +154,23 @@ class IPBehaviorAnalyzer:
         if current_time is None:
             current_time = datetime.now()
 
+        # Periodically clean observations belonging to inactive source IPs.
+        if (
+            self.last_observation_cleanup is None
+            or (
+                current_time - self.last_observation_cleanup
+            ).total_seconds() >= self.cleanup_interval_seconds
+        ):
+            self._remove_expired_observations(current_time)
+            self.last_observation_cleanup = current_time
+
         self._remove_expired_cooldowns(current_time)
 
         source_ip = packet[IP].src
         destination_ip = packet[IP].dst
         destination_port = self._get_destination_port(packet)
 
+        # Always clean the current source IP before recording its packet.
         self._remove_expired(source_ip, current_time)
 
         self.observations[source_ip].append(
