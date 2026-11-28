@@ -35,7 +35,9 @@ class IPBehaviorAnalyzer:
 
         self.observations = defaultdict(deque)
         self.last_alert_times = {}
-        self.generated_alerts = []
+
+        # Keep only the 1,000 most recently generated alerts in memory.
+        self.generated_alerts = deque(maxlen=1000)
 
     def _remove_expired(self, source_ip, current_time):
         cutoff = current_time - timedelta(seconds=self.window_seconds)
@@ -92,7 +94,7 @@ class IPBehaviorAnalyzer:
             elapsed = (current_time - last_alert).total_seconds()
 
             if elapsed < self.cooldown_seconds:
-                return False
+                return None
 
         self.last_alert_times[key] = current_time
 
@@ -105,6 +107,7 @@ class IPBehaviorAnalyzer:
             "risk_score": risk_score,
         }
 
+        # Store the alert in bounded historical memory.
         self.generated_alerts.append(alert_data)
 
         save_log_alert(severity, description)
@@ -119,18 +122,21 @@ class IPBehaviorAnalyzer:
             f"{alert_type}:{source_ip}",
         )
 
-        return True
+        return alert_data
 
     def process_packet(self, packet, current_time=None):
-        """Analyse one Scapy packet. Returns the alerts generated for it."""
+        """Analyse one Scapy packet and return alerts generated for it."""
+
+        # Collect alerts generated during this packet only.
+        new_alerts = []
 
         # Ignore missing packets safely.
         if packet is None:
-            return []
+            return new_alerts
 
         # Ignore packets without an IPv4 layer.
         if IP not in packet:
-            return []
+            return new_alerts
 
         if current_time is None:
             current_time = datetime.now()
@@ -159,11 +165,9 @@ class IPBehaviorAnalyzer:
             destination for _, destination, _ in events
         }
 
-        generated_before = len(self.generated_alerts)
-
         # 1. High packet-rate detection.
         if packet_count >= self.packet_rate_threshold:
-            self._send_alert(
+            alert = self._send_alert(
                 "HIGH",
                 "High Packet Rate",
                 source_ip,
@@ -177,9 +181,12 @@ class IPBehaviorAnalyzer:
                 current_time,
             )
 
+            if alert is not None:
+                new_alerts.append(alert)
+
         # 2. TCP SYN-based destination-port detection.
         if len(unique_ports) >= self.unique_port_threshold:
-            self._send_alert(
+            alert = self._send_alert(
                 "HIGH",
                 "Port Scan Behaviour",
                 source_ip,
@@ -193,9 +200,12 @@ class IPBehaviorAnalyzer:
                 current_time,
             )
 
+            if alert is not None:
+                new_alerts.append(alert)
+
         # 3. Unique destination-IP detection.
         if len(unique_destinations) >= self.unique_destination_threshold:
-            self._send_alert(
+            alert = self._send_alert(
                 "MEDIUM",
                 "Host Scan Behaviour",
                 source_ip,
@@ -209,7 +219,10 @@ class IPBehaviorAnalyzer:
                 current_time,
             )
 
-        return self.generated_alerts[generated_before:]
+            if alert is not None:
+                new_alerts.append(alert)
+
+        return new_alerts
 
     def get_source_statistics(self, source_ip):
         """Return current statistics for a source IP."""
