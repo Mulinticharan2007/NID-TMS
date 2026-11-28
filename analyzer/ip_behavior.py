@@ -225,3 +225,4 @@ class IPBehaviorAnalyzer:
             "unique_destination_ips": len({
                 destination for _, destination, _ in events
             }),
+        }

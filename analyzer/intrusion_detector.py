@@ -47,9 +47,11 @@ port_scan_alerted = set()
 icmp_packets = defaultdict(deque)
 icmp_alerted = set()
 
-alerts = []
+# Memory-efficient alert counter.
+alerts_generated = 0
+
+# Cumulative detector risk score.
 risk_score = 0
-correlated_alerts = {}
 
 
 # ============================================================
@@ -63,16 +65,16 @@ def create_alert(
     destination_ip="Unknown",
     alert_type="IDS_ALERT",
 ):
-    global risk_score
+    global risk_score, alerts_generated
 
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     alert = f"[{timestamp}] [{severity}] {message}"
-    alerts.append(alert)
 
+    # Count alerts without retaining every alert string in memory.
+    alerts_generated += 1
+
+    # Preserve the existing correlation key for SQLite.
     correlation_key = message.split(" detected")[0]
-    correlated_alerts[correlation_key] = (
-        correlated_alerts.get(correlation_key, 0) + 1
-    )
 
     # Maintain cumulative detector risk score.
     if severity == "HIGH":
@@ -502,5 +504,5 @@ def finalize_detection():
     print(f"Tracked TCP connections: {len(port_scan_tracker)}")
     print(f"SYN connections: {len(syn_attempts)}")
     print(f"ICMP sources: {len(icmp_packets)}")
-    print(f"Alerts generated: {len(alerts)}")
+    print(f"Alerts generated: {alerts_generated}")
     print(f"Detector risk score: {risk_score}")
