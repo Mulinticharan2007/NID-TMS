@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 
 import pytest
-from scapy.all import IP, TCP, UDP, Ether, ARP
+from scapy.all import IP, IPv6, TCP, UDP, Ether, ARP
 
 import analyzer.ip_behavior as ip_behavior
 from analyzer.ip_behavior import IPBehaviorAnalyzer
@@ -394,6 +394,10 @@ def test_observation_exactly_at_window_boundary_is_retained(analyzer):
     assert stats["unique_destination_ips"] == 2
 
 
+# ---------------------------------------------------------
+# DAY 19 - IP BEHAVIOR ALERT RELIABILITY TESTS
+# ---------------------------------------------------------
+
 
 def test_source_ip_observations_are_isolated(analyzer):
     """Verify traffic from one source does not affect another source's count."""
@@ -525,6 +529,7 @@ def test_port_scan_alert_metadata_and_risk_score(analyzer):
     assert alert["risk_score"] == 40
     assert "3 unique destination ports" in alert["description"]
 
+
 def test_expired_cooldown_entries_are_removed(analyzer):
     """Verify cooldown entries are removed after their cooldown expires."""
 
@@ -554,3 +559,56 @@ def test_expired_cooldown_entries_are_removed(analyzer):
     )
 
     assert cooldown_key not in analyzer.last_alert_times
+
+
+# ---------------------------------------------------------
+# DAY 20 - MALFORMED AND IPV6 PACKET TESTS
+# ---------------------------------------------------------
+
+
+def test_ipv6_packet_is_ignored(analyzer):
+    """Verify IPv6 packets are safely ignored by the IPv4-only analyzer."""
+
+    packet = (
+        IPv6(
+            src="2001:db8::1",
+            dst="2001:db8::2",
+        )
+        / TCP(dport=443, flags="S")
+    )
+
+    result = analyzer.process_packet(packet)
+
+    assert result == []
+    assert len(analyzer.generated_alerts) == 0
+    assert len(analyzer.observations) == 0
+
+
+def test_none_packet_is_ignored(analyzer):
+    """Verify a missing packet does not crash the analyzer."""
+
+    result = analyzer.process_packet(None)
+
+    assert result == []
+    assert len(analyzer.generated_alerts) == 0
+    assert len(analyzer.observations) == 0
+
+
+def test_ip_packet_without_tcp_layer_is_processed(analyzer):
+    """Verify an IP packet without TCP is safely recorded."""
+
+    packet = IP(
+        src="192.168.1.10",
+        dst="192.168.1.20",
+    )
+
+    result = analyzer.process_packet(packet)
+
+    assert result == []
+    assert len(analyzer.generated_alerts) == 0
+
+    stats = analyzer.get_source_statistics("192.168.1.10")
+
+    assert stats["packet_count"] == 1
+    assert stats["unique_destination_ports"] == 0
+    assert stats["unique_destination_ips"] == 1

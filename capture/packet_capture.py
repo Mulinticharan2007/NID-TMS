@@ -49,7 +49,11 @@ def show_packet(packet):
     global last_save_time
 
     # 1. Update aggregate traffic statistics.
-    process_packet(packet)
+    try:
+        process_packet(packet)
+
+    except Exception as error:
+        print(f"Traffic statistics processing error: {error}")
 
     # 2. Save packet metadata for the dashboard.
     try:
@@ -59,7 +63,11 @@ def show_packet(packet):
         print(f"Traffic record save error: {error}")
 
     # 3. Run existing intrusion detection.
-    detect_suspicious(packet)
+    try:
+        detect_suspicious(packet)
+
+    except Exception as error:
+        print(f"Intrusion detection error: {error}")
 
     # 4. Run IP-based behaviour analysis.
     try:
@@ -78,25 +86,34 @@ def show_packet(packet):
         print(f"IP behaviour analysis error: {error}")
 
     # 5. Display captured packet information.
-    timestamp = datetime.now().strftime("%H:%M:%S")
-
-    print(
-        f"[{timestamp}] "
-        f"{packet.summary()} "
-        f"| Size: {len(packet)} bytes"
-    )
-
-    # 6. Save traffic statistics every 5 seconds.
-    current_time = time.time()
-
-    if current_time - last_save_time >= SAVE_INTERVAL:
-        save_stats()
-        last_save_time = current_time
+    try:
+        timestamp = datetime.now().strftime("%H:%M:%S")
 
         print(
             f"[{timestamp}] "
-            "Traffic statistics updated."
+            f"{packet.summary()} "
+            f"| Size: {len(packet)} bytes"
         )
+
+    except Exception as error:
+        print(f"Packet display error: {error}")
+        timestamp = datetime.now().strftime("%H:%M:%S")
+
+    # 6. Save traffic statistics every 5 seconds.
+    try:
+        current_time = time.time()
+
+        if current_time - last_save_time >= SAVE_INTERVAL:
+            save_stats()
+            last_save_time = current_time
+
+            print(
+                f"[{timestamp}] "
+                "Traffic statistics updated."
+            )
+
+    except Exception as error:
+        print(f"Traffic statistics save error: {error}")
 
 
 # ============================================================
@@ -177,15 +194,20 @@ def main():
     finally:
 
         # Perform final SYN anomaly analysis.
-        finalize_detection()
+        try:
+            finalize_detection()
+        except Exception as error:
+            print("Final detection cleanup error:", error)
 
         # Save final traffic statistics.
-        save_stats()
+        try:
+            save_stats()
+        except Exception as error:
+            print("Final traffic statistics save error:", error)
 
         print()
         print("=" * 80)
         print("Network monitoring stopped.")
-        print("Final traffic statistics saved.")
         print("=" * 80)
 
 

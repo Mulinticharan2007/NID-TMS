@@ -124,6 +124,11 @@ class IPBehaviorAnalyzer:
     def process_packet(self, packet, current_time=None):
         """Analyse one Scapy packet. Returns the alerts generated for it."""
 
+        # Ignore missing packets safely.
+        if packet is None:
+            return []
+
+        # Ignore packets without an IPv4 layer.
         if IP not in packet:
             return []
 
@@ -220,4 +225,3 @@ class IPBehaviorAnalyzer:
             "unique_destination_ips": len({
                 destination for _, destination, _ in events
             }),
-        }

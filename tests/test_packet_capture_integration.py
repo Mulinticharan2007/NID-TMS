@@ -586,7 +586,6 @@ def test_icmp_below_threshold_does_not_generate_alert(monkeypatch):
         )
 
         packet_capture.show_packet(packet)
-
     icmp_alerts = [
         alert
         for alert in generated_alerts
@@ -595,3 +594,120 @@ def test_icmp_below_threshold_does_not_generate_alert(monkeypatch):
 
     assert len(icmp_alerts) == 0
     assert source_ip not in detector.icmp_alerted
+
+
+def test_intrusion_detection_error_does_not_stop_ip_behavior(
+    monkeypatch,
+):
+    """Verify IP behavior analysis continues after intrusion detection fails."""
+
+    calls = {"ip_behavior": 0}
+
+    class FakeIPBehaviorAnalyzer:
+        def process_packet(self, packet):
+            calls["ip_behavior"] += 1
+            return []
+
+    monkeypatch.setattr(
+        packet_capture,
+        "process_packet",
+        lambda packet: None,
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "save_packet",
+        lambda packet: None,
+    )
+
+    def failing_detection(packet):
+        raise RuntimeError("Simulated intrusion detection failure")
+
+    monkeypatch.setattr(
+        packet_capture,
+        "detect_suspicious",
+        failing_detection,
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "ip_behavior_analyzer",
+        FakeIPBehaviorAnalyzer(),
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "last_save_time",
+        packet_capture.time.time(),
+    )
+
+    packet = (
+        IP(src="192.168.1.10", dst="192.168.1.20")
+        / TCP(sport=12345, dport=443, flags="S")
+    )
+
+    packet_capture.show_packet(packet)
+
+    assert calls["ip_behavior"] == 1
+
+
+def test_traffic_statistics_error_does_not_stop_detection(
+    monkeypatch,
+):
+    """Verify detection continues when traffic statistics processing fails."""
+
+    calls = {
+        "detection": 0,
+        "ip_behavior": 0,
+    }
+
+    def failing_traffic_processing(packet):
+        raise RuntimeError("Simulated traffic statistics failure")
+
+    def fake_detection(packet):
+        calls["detection"] += 1
+
+    class FakeIPBehaviorAnalyzer:
+        def process_packet(self, packet):
+            calls["ip_behavior"] += 1
+            return []
+
+    monkeypatch.setattr(
+        packet_capture,
+        "process_packet",
+        failing_traffic_processing,
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "save_packet",
+        lambda packet: None,
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "detect_suspicious",
+        fake_detection,
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "ip_behavior_analyzer",
+        FakeIPBehaviorAnalyzer(),
+    )
+
+    monkeypatch.setattr(
+        packet_capture,
+        "last_save_time",
+        packet_capture.time.time(),
+    )
+
+    packet = (
+        IP(src="192.168.1.10", dst="192.168.1.20")
+        / TCP(sport=12345, dport=443, flags="S")
+    )
+
+    packet_capture.show_packet(packet)
+
+    assert calls["detection"] == 1
+    assert calls["ip_behavior"] == 1
