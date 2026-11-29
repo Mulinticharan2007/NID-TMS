@@ -173,3 +173,26 @@ def test_orphaned_syn_ack_responses_are_removed(monkeypatch):
     assert orphan_connection not in detector.syn_ack_responses
     assert active_connection in detector.syn_attempts
     assert active_connection in detector.syn_ack_responses
+
+
+def test_orphaned_syn_alert_state_is_removed(monkeypatch):
+    prepare_detector(monkeypatch)
+
+    orphan_connection = (
+        "192.0.2.10",
+        "198.51.100.20",
+        45002,
+        443,
+    )
+
+    # Simulate alert state remaining after its SYN attempt was removed.
+    detector.syn_ack_responses[orphan_connection].append(
+        (datetime(2026, 1, 1, 12, 0, 0), 5001)
+    )
+
+    detector.syn_anomaly_alerted.add(orphan_connection)
+
+    detector.analyze_syn_anomalies()
+
+    assert orphan_connection not in detector.syn_ack_responses
+    assert orphan_connection not in detector.syn_anomaly_alerted

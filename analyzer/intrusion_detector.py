@@ -399,6 +399,12 @@ def analyze_syn_anomalies():
         if connection not in syn_attempts:
             syn_ack_responses.pop(connection, None)
 
+    # Remove alert-state entries without active SYN attempts.
+    for connection in list(syn_anomaly_alerted):
+
+        if connection not in syn_attempts:
+            syn_anomaly_alerted.discard(connection)
+
 
 # ============================================================
 # Periodic detection-state cleanup
