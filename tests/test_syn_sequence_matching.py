@@ -114,7 +114,6 @@ def test_retransmitted_syn_with_same_sequence_is_counted_once(monkeypatch):
     assert not captured_alerts
 
 
-
 def test_sequence_number_overflow_is_matched_correctly(monkeypatch):
     """Verify TCP sequence number matching handles 32-bit overflow."""
 
@@ -136,3 +135,41 @@ def test_sequence_number_overflow_is_matched_correctly(monkeypatch):
     detector.analyze_syn_anomalies()
 
     assert not captured_alerts
+
+
+def test_orphaned_syn_ack_responses_are_removed(monkeypatch):
+    prepare_detector(monkeypatch)
+
+    orphan_connection = (
+        "192.0.2.10",
+        "198.51.100.20",
+        45000,
+        443,
+    )
+
+    active_connection = (
+        "192.0.2.10",
+        "198.51.100.20",
+        45001,
+        443,
+    )
+
+    # Add a response without a corresponding SYN attempt.
+    detector.syn_ack_responses[orphan_connection].append(
+        (datetime(2026, 1, 1, 12, 0, 0), 5001)
+    )
+
+    # Add a valid active connection.
+    detector.syn_attempts[active_connection].append(
+        (datetime(2026, 1, 1, 12, 0, 0), 5000)
+    )
+
+    detector.syn_ack_responses[active_connection].append(
+        (datetime(2026, 1, 1, 12, 0, 0), 5001)
+    )
+
+    detector.analyze_syn_anomalies()
+
+    assert orphan_connection not in detector.syn_ack_responses
+    assert active_connection in detector.syn_attempts
+    assert active_connection in detector.syn_ack_responses
