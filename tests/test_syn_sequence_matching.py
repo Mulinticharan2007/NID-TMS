@@ -196,3 +196,25 @@ def test_orphaned_syn_alert_state_is_removed(monkeypatch):
 
     assert orphan_connection not in detector.syn_ack_responses
     assert orphan_connection not in detector.syn_anomaly_alerted
+
+
+def test_missing_syn_ack_does_not_create_empty_response_entry(monkeypatch):
+    prepare_detector(monkeypatch)
+
+    connection = (
+        "192.0.2.10",
+        "198.51.100.20",
+        45003,
+        443,
+    )
+
+    detector.syn_attempts[connection].append(
+        (datetime(2026, 1, 1, 12, 0, 0), 6000)
+    )
+
+    assert connection not in detector.syn_ack_responses
+
+    detector.analyze_syn_anomalies()
+
+    assert connection not in detector.syn_ack_responses
+    assert connection in detector.syn_attempts

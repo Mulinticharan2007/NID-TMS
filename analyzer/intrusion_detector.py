@@ -316,12 +316,14 @@ def analyze_syn_anomalies():
             cutoff_time,
         )
 
-        responses = syn_ack_responses[connection]
+        # Use get() to avoid creating an empty deque.
+        responses = syn_ack_responses.get(connection)
 
-        remove_expired_sequence_observations(
-            responses,
-            cutoff_time,
-        )
+        if responses is not None:
+            remove_expired_sequence_observations(
+                responses,
+                cutoff_time,
+            )
 
         if not attempts:
 
@@ -340,7 +342,7 @@ def analyze_syn_anomalies():
 
         matched_sequences = set()
 
-        for timestamp, acknowledgement in responses:
+        for timestamp, acknowledgement in responses or ():
 
             acknowledged_sequence = (
                 acknowledgement - 1
