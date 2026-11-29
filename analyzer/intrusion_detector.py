@@ -28,22 +28,13 @@ from analyzer.risk_scoring import calculate_risk_score
 # Detection tracking
 # ============================================================
 
-# Store SYN attempts and SYN-ACK responses as:
-# (timestamp, sequence_number)
-# (timestamp, acknowledgement_number)
-#
-# Connection key:
-# (client_ip, server_ip, client_source_port, server_destination_port)
-
 syn_attempts = defaultdict(deque)
 syn_ack_responses = defaultdict(deque)
 syn_anomaly_alerted = set()
 
-# Port scan observations: (timestamp, destination_port)
 port_scan_tracker = defaultdict(deque)
 port_scan_alerted = set()
 
-# ICMP packet timestamps per source IP.
 icmp_packets = defaultdict(deque)
 icmp_alerted = set()
 
@@ -70,13 +61,10 @@ def create_alert(
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     alert = f"[{timestamp}] [{severity}] {message}"
 
-    # Count alerts without retaining every alert string in memory.
     alerts_generated += 1
 
-    # Preserve the existing correlation key for SQLite.
     correlation_key = message.split(" detected")[0]
 
-    # Maintain cumulative detector risk score.
     if severity == "HIGH":
         risk_score += 10
     elif severity == "MEDIUM":
@@ -84,7 +72,6 @@ def create_alert(
     else:
         risk_score += 1
 
-    # Calculate individual alert risk score.
     individual_risk = calculate_risk_score(
         severity,
         alert_type,
@@ -94,10 +81,8 @@ def create_alert(
     print()
     print("ALERT:", alert)
 
-    # Save alert to log file.
     save_alert(severity, message)
 
-    # Save alert to SQLite.
     save_database_alert(
         severity,
         alert_type,
@@ -144,17 +129,12 @@ def detect_suspicious(packet):
     destination_ip = packet[IP].dst
     current_time = datetime.now()
 
-    # ========================================================
-    # TCP and port-scan detection
-    # ========================================================
-
     if TCP in packet:
 
         source_port = int(packet[TCP].sport)
         destination_port = int(packet[TCP].dport)
         flags = int(packet[TCP].flags)
 
-        # Initial SYN: SYN set and ACK unset.
         is_initial_syn = (
             bool(flags & 0x02)
             and not bool(flags & 0x10)
@@ -169,7 +149,6 @@ def detect_suspicious(packet):
                 seconds=PORT_SCAN_WINDOW_SECONDS
             )
 
-            # Remove observations outside the rolling window.
             while (
                 observations
                 and observations[0][0] < cutoff_time
@@ -180,7 +159,6 @@ def detect_suspicious(packet):
                 port for timestamp, port in observations
             }
 
-            # Record only unique destination ports.
             if destination_port not in existing_ports:
                 observations.append(
                     (current_time, destination_port)
@@ -190,7 +168,6 @@ def detect_suspicious(packet):
                 port for timestamp, port in observations
             })
 
-            # Re-arm alert when count falls below threshold.
             if unique_ports < PORT_SCAN_THRESHOLD:
                 port_scan_alerted.discard(scan_target)
 
@@ -211,10 +188,7 @@ def detect_suspicious(packet):
                     "Port Scan",
                 )
 
-        # ====================================================
-        # SYN attempt tracking
-        # ====================================================
-
+        # SYN attempt tracking.
         if is_initial_syn:
 
             connection = (
@@ -234,13 +208,11 @@ def detect_suspicious(packet):
                 seconds=SYN_WINDOW_SECONDS
             )
 
-            # Remove expired SYN attempts.
             remove_expired_sequence_observations(
                 attempts,
                 cutoff_time,
             )
 
-            # Prevent retransmissions from being counted twice.
             existing_sequences = {
                 sequence
                 for timestamp, sequence in attempts
@@ -251,14 +223,9 @@ def detect_suspicious(packet):
                     (current_time, sequence_number)
                 )
 
-        # ====================================================
-        # SYN-ACK response tracking
-        # ====================================================
-
+        # SYN-ACK response tracking.
         elif (flags & 0x02) and (flags & 0x10):
 
-            # Reverse packet direction to obtain the original
-            # client-to-server connection key.
             original_connection = (
                 destination_ip,
                 source_ip,
@@ -276,13 +243,11 @@ def detect_suspicious(packet):
                 seconds=SYN_WINDOW_SECONDS
             )
 
-            # Remove expired SYN-ACK responses.
             remove_expired_sequence_observations(
                 responses,
                 cutoff_time,
             )
 
-            # Prevent duplicate SYN-ACKs from being counted twice.
             existing_acknowledgements = {
                 acknowledgement
                 for timestamp, acknowledgement in responses
@@ -296,10 +261,7 @@ def detect_suspicious(packet):
                     (current_time, acknowledgement_number)
                 )
 
-    # ========================================================
-    # ICMP detection
-    # ========================================================
-
+    # ICMP detection.
     elif ICMP in packet:
 
         observations = icmp_packets[source_ip]
@@ -314,7 +276,6 @@ def detect_suspicious(packet):
 
         count = len(observations)
 
-        # Re-arm alert when traffic drops below threshold.
         if count < ICMP_THRESHOLD:
             icmp_alerted.discard(source_ip)
 
@@ -349,13 +310,11 @@ def analyze_syn_anomalies():
 
     for connection, attempts in list(syn_attempts.items()):
 
-        # Remove expired SYN attempts.
         remove_expired_sequence_observations(
             attempts,
             cutoff_time,
         )
 
-        # Remove expired SYN-ACK responses.
         responses = syn_ack_responses[connection]
 
         remove_expired_sequence_observations(
@@ -363,7 +322,6 @@ def analyze_syn_anomalies():
             cutoff_time,
         )
 
-        # If all attempts expired, clear tracking state.
         if not attempts:
 
             syn_attempts.pop(connection, None)
@@ -372,7 +330,6 @@ def analyze_syn_anomalies():
 
             continue
 
-        # Each unique sequence number represents one SYN attempt.
         attempt_sequences = {
             sequence
             for timestamp, sequence in attempts
@@ -380,8 +337,6 @@ def analyze_syn_anomalies():
 
         syn_count = len(attempt_sequences)
 
-        # Match SYN-ACK acknowledgements to original SYN sequence
-        # numbers. TCP sequence numbers wrap around at 2**32.
         matched_sequences = set()
 
         for timestamp, acknowledgement in responses:
@@ -446,23 +401,14 @@ def analyze_syn_anomalies():
 
 
 # ============================================================
-# Final analysis
+# Periodic detection-state cleanup
 # ============================================================
 
-def finalize_detection():
-
-    print()
-    print("Finalizing intrusion detection analysis...")
-
-    # Analyse SYN behaviour.
-    analyze_syn_anomalies()
+def cleanup_expired_detection_state():
 
     current_time = datetime.now()
 
-    # --------------------------------------------------------
     # Expire old port-scan observations.
-    # --------------------------------------------------------
-
     port_scan_cutoff = current_time - timedelta(
         seconds=PORT_SCAN_WINDOW_SECONDS
     )
@@ -479,10 +425,7 @@ def finalize_detection():
             port_scan_tracker.pop(connection, None)
             port_scan_alerted.discard(connection)
 
-    # --------------------------------------------------------
     # Expire old ICMP observations.
-    # --------------------------------------------------------
-
     icmp_cutoff = current_time - timedelta(
         seconds=ICMP_WINDOW_SECONDS
     )
@@ -495,10 +438,23 @@ def finalize_detection():
             icmp_packets.pop(source_ip, None)
             icmp_alerted.discard(source_ip)
 
-    # --------------------------------------------------------
-    # Print detection summary.
-    # --------------------------------------------------------
 
+# ============================================================
+# Final analysis
+# ============================================================
+
+def finalize_detection():
+
+    print()
+    print("Finalizing intrusion detection analysis...")
+
+    # Perform final SYN anomaly analysis.
+    analyze_syn_anomalies()
+
+    # Perform final expired-state cleanup.
+    cleanup_expired_detection_state()
+
+    # Print detection summary.
     print()
     print("Detection summary:")
     print(f"Tracked TCP connections: {len(port_scan_tracker)}")

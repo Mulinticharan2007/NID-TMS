@@ -17,6 +17,7 @@ from analyzer.traffic_stats import process_packet, save_stats
 from analyzer.intrusion_detector import (
     detect_suspicious,
     analyze_syn_anomalies,
+    cleanup_expired_detection_state,
     finalize_detection,
 )
 
@@ -30,8 +31,10 @@ from database.traffic_store import initialize_traffic_table, save_packet
 
 SAVE_INTERVAL = 5
 SYN_ANALYSIS_INTERVAL = 1
+DETECTION_CLEANUP_INTERVAL = 10
 
 last_save_time = time.time()
+last_detection_cleanup_time = time.time()
 
 
 # ============================================================
@@ -122,9 +125,11 @@ def show_packet(packet):
 
 def main():
     global last_save_time
+    global last_detection_cleanup_time
 
     last_save_time = time.time()
     last_syn_analysis_time = time.time()
+    last_detection_cleanup_time = time.time()
 
     print("=" * 80)
     print("NID-TMS - REAL-TIME NETWORK MONITOR")
@@ -147,6 +152,7 @@ def main():
     print("Intrusion detection: enabled")
     print("IP behaviour analysis: enabled")
     print("SYN anomaly analysis: approximately every 1 second")
+    print("Expired detection-state cleanup: every 10 seconds")
     print("Press Q to stop monitoring.")
     print()
 
@@ -161,9 +167,9 @@ def main():
                 timeout=1
             )
 
-            # Evaluate SYN anomalies periodically.
             current_time = time.time()
 
+            # 1. Evaluate SYN anomalies periodically.
             if (
                 current_time - last_syn_analysis_time
                 >= SYN_ANALYSIS_INTERVAL
@@ -171,7 +177,15 @@ def main():
                 analyze_syn_anomalies()
                 last_syn_analysis_time = current_time
 
-            # Check whether the user pressed Q.
+            # 2. Clean expired port-scan and ICMP tracking data.
+            if (
+                current_time - last_detection_cleanup_time
+                >= DETECTION_CLEANUP_INTERVAL
+            ):
+                cleanup_expired_detection_state()
+                last_detection_cleanup_time = current_time
+
+            # 3. Check whether the user pressed Q.
             if msvcrt.kbhit():
                 key = msvcrt.getwch()
 
@@ -193,7 +207,7 @@ def main():
     # Final cleanup.
     finally:
 
-        # Perform final SYN anomaly analysis.
+        # Perform final detection analysis and cleanup.
         try:
             finalize_detection()
         except Exception as error:

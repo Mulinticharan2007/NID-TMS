@@ -194,3 +194,104 @@ def test_icmp_observation_exactly_at_window_boundary_is_retained(
     assert len(observations) == 2
     assert observations[0] == cutoff_time
     assert observations[1] == fake_time[0]
+
+
+def test_periodic_cleanup_removes_expired_port_scan_state(monkeypatch):
+    fake_time = datetime(2026, 1, 1, 12, 0, 0)
+
+    class FakeDateTime:
+        @staticmethod
+        def now():
+            return fake_time
+
+    monkeypatch.setattr(detector, "datetime", FakeDateTime)
+
+    expired_key = ("192.0.2.10", "198.51.100.20")
+    active_key = ("192.0.2.11", "198.51.100.21")
+
+    monkeypatch.setattr(
+        detector,
+        "port_scan_tracker",
+        defaultdict(
+            deque,
+            {
+                expired_key: deque([
+                    (
+                        fake_time - timedelta(
+                            seconds=detector.PORT_SCAN_WINDOW_SECONDS + 1
+                        ),
+                        443,
+                    )
+                ]),
+                active_key: deque([
+                    (fake_time, 80)
+                ]),
+            },
+        ),
+    )
+
+    monkeypatch.setattr(
+        detector,
+        "port_scan_alerted",
+        {expired_key, active_key},
+    )
+
+    monkeypatch.setattr(detector, "icmp_packets", defaultdict(deque))
+    monkeypatch.setattr(detector, "icmp_alerted", set())
+
+    detector.cleanup_expired_detection_state()
+
+    assert expired_key not in detector.port_scan_tracker
+    assert expired_key not in detector.port_scan_alerted
+
+    assert active_key in detector.port_scan_tracker
+    assert active_key in detector.port_scan_alerted
+
+
+def test_periodic_cleanup_removes_expired_icmp_state(monkeypatch):
+    fake_time = datetime(2026, 1, 1, 12, 0, 0)
+
+    class FakeDateTime:
+        @staticmethod
+        def now():
+            return fake_time
+
+    monkeypatch.setattr(detector, "datetime", FakeDateTime)
+
+    expired_source = "192.0.2.80"
+    active_source = "192.0.2.81"
+
+    monkeypatch.setattr(
+        detector,
+        "icmp_packets",
+        defaultdict(
+            deque,
+            {
+                expired_source: deque([
+                    fake_time - timedelta(
+                        seconds=detector.ICMP_WINDOW_SECONDS + 1
+                    )
+                ]),
+                active_source: deque([
+                    fake_time
+                ]),
+            },
+        ),
+    )
+
+    monkeypatch.setattr(
+        detector,
+        "icmp_alerted",
+        {expired_source, active_source},
+    )
+
+    monkeypatch.setattr(detector, "port_scan_tracker", defaultdict(deque))
+    monkeypatch.setattr(detector, "port_scan_alerted", set())
+
+    detector.cleanup_expired_detection_state()
+
+    assert expired_source not in detector.icmp_packets
+    assert expired_source not in detector.icmp_alerted
+
+    assert active_source in detector.icmp_packets
+    assert active_source in detector.icmp_alerted
