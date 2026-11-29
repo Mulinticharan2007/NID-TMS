@@ -36,6 +36,7 @@ class IPBehaviorAnalyzer:
 
         self.cleanup_interval_seconds = cleanup_interval_seconds
         self.last_observation_cleanup = None
+        self.last_cooldown_cleanup = None
 
         self.observations = defaultdict(deque)
         self.last_alert_times = {}
@@ -164,7 +165,15 @@ class IPBehaviorAnalyzer:
             self._remove_expired_observations(current_time)
             self.last_observation_cleanup = current_time
 
-        self._remove_expired_cooldowns(current_time)
+        # Periodically clean expired alert cooldown entries.
+        if (
+            self.last_cooldown_cleanup is None
+            or (
+                current_time - self.last_cooldown_cleanup
+            ).total_seconds() >= self.cleanup_interval_seconds
+        ):
+            self._remove_expired_cooldowns(current_time)
+            self.last_cooldown_cleanup = current_time
 
         source_ip = packet[IP].src
         destination_ip = packet[IP].dst

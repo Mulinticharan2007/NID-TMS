@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta
 
 import pytest
@@ -530,35 +529,82 @@ def test_port_scan_alert_metadata_and_risk_score(analyzer):
     assert "3 unique destination ports" in alert["description"]
 
 
-def test_expired_cooldown_entries_are_removed(analyzer):
-    """Verify cooldown entries are removed after their cooldown expires."""
+def test_expired_cooldown_does_not_block_new_alert(analyzer):
+    """An expired cooldown must allow a new alert before periodic cleanup."""
 
     now = datetime(2026, 1, 1, 12, 0, 0)
 
-    # Trigger a high packet-rate alert.
-    for _ in range(3):
-        packet = (
-            IP(src="192.168.1.10", dst="192.168.1.20")
-            / UDP(dport=53)
-        )
+    packet = (
+        IP(src="192.168.1.10", dst="192.168.1.20")
+        / UDP(dport=53)
+    )
 
+    # Generate the first high packet-rate alert.
+    for _ in range(3):
         analyzer.process_packet(packet, current_time=now)
 
     cooldown_key = ("192.168.1.10", "High Packet Rate")
+    assert cooldown_key in analyzer.last_alert_times
+    assert analyzer.last_alert_times[cooldown_key] == now
 
+    # Generate another alert after the 30-second cooldown expires.
+    later_time = now + timedelta(seconds=31)
+
+    new_alerts = []
+    for _ in range(3):
+        new_alerts.extend(
+            analyzer.process_packet(packet, current_time=later_time)
+        )
+
+    high_rate_alerts = [
+        alert for alert in analyzer.generated_alerts
+        if alert["alert_type"] == "High Packet Rate"
+    ]
+
+    assert len(high_rate_alerts) == 2
+    assert any(
+        alert["alert_type"] == "High Packet Rate"
+        for alert in new_alerts
+    )
+    assert analyzer.last_alert_times[cooldown_key] == later_time
+
+
+def test_expired_cooldown_entries_are_removed_periodically(analyzer):
+    """Verify stale cooldown entries are removed during scheduled cleanup."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    packet = (
+        IP(src="192.168.1.10", dst="192.168.1.20")
+        / UDP(dport=53)
+    )
+
+    # Generate the first alert.
+    for _ in range(3):
+        analyzer.process_packet(packet, current_time=now)
+
+    cooldown_key = ("192.168.1.10", "High Packet Rate")
     assert cooldown_key in analyzer.last_alert_times
 
-    # Process another packet after the cooldown has expired.
-    later_time = now + timedelta(
-        seconds=analyzer.cooldown_seconds + 1
-    )
+    # Refresh the real cooldown at 31 seconds.
+    later_time = now + timedelta(seconds=31)
 
-    analyzer.process_packet(
-        IP(src="192.168.1.10", dst="192.168.1.20") / UDP(dport=53),
-        current_time=later_time,
-    )
+    for _ in range(3):
+        analyzer.process_packet(packet, current_time=later_time)
 
-    assert cooldown_key not in analyzer.last_alert_times
+    assert analyzer.last_alert_times[cooldown_key] == later_time
+
+    # Add an independently expired entry.
+    stale_key = ("192.168.1.99", "High Packet Rate")
+    analyzer.last_alert_times[stale_key] = now
+
+    # The scheduled cleanup runs at 60 seconds.
+    cleanup_time = now + timedelta(seconds=60)
+
+    analyzer.process_packet(packet, current_time=cleanup_time)
+
+    assert stale_key not in analyzer.last_alert_times
+    assert cooldown_key in analyzer.last_alert_times
 
 
 # ---------------------------------------------------------
@@ -612,6 +658,7 @@ def test_ip_packet_without_tcp_layer_is_processed(analyzer):
     assert stats["packet_count"] == 1
     assert stats["unique_destination_ports"] == 0
     assert stats["unique_destination_ips"] == 1
+
 
 def test_inactive_source_observations_are_cleaned_periodically(analyzer):
     """Verify expired observations from inactive IPs are removed."""
