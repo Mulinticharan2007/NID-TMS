@@ -155,24 +155,25 @@ def detect_suspicious(packet):
             ):
                 observations.popleft()
 
-            existing_ports = {
+            # Build the unique-port set only once.
+            unique_ports = {
                 port for timestamp, port in observations
             }
 
-            if destination_port not in existing_ports:
+            # Add a new destination port only if it is unique.
+            if destination_port not in unique_ports:
                 observations.append(
                     (current_time, destination_port)
                 )
+                unique_ports.add(destination_port)
 
-            unique_ports = len({
-                port for timestamp, port in observations
-            })
+            unique_port_count = len(unique_ports)
 
-            if unique_ports < PORT_SCAN_THRESHOLD:
+            if unique_port_count < PORT_SCAN_THRESHOLD:
                 port_scan_alerted.discard(scan_target)
 
             if (
-                unique_ports >= PORT_SCAN_THRESHOLD
+                unique_port_count >= PORT_SCAN_THRESHOLD
                 and scan_target not in port_scan_alerted
             ):
                 port_scan_alerted.add(scan_target)
@@ -181,7 +182,7 @@ def detect_suspicious(packet):
                     "HIGH",
                     f"Possible Port Scan detected: "
                     f"{source_ip} -> {destination_ip} "
-                    f"({unique_ports} unique destination ports "
+                    f"({unique_port_count} unique destination ports "
                     f"within {PORT_SCAN_WINDOW_SECONDS} seconds)",
                     source_ip,
                     destination_ip,
