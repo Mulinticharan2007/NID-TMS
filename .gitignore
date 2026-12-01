@@ -1,10 +1,30 @@
-.venv/
+
+# Python virtual environments
+.venv*/
+
+# Python cache files
 __pycache__/
 *.py[cod]
+
+# Environment files
 .env
+.env.*
+
+# Database files
 *.db
 *.db-journal
-
 database/traffic_stats.json
-alerts/security_alerts.log
+
+# Logs
+*.log
+
+# Generated reports
 reports/nid_tms_security_report.txt
+reports/nid_tms_security_report.pdf
+
+# Backup files
+*.bak
+*.backup
+*.backup_*
+*_backup*
+*_before_*
