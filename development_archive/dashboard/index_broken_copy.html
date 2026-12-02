@@ -1,0 +1,65 @@
+
+async function loadAlerts() {
+    const table = document.getElementById("alertsTable");
+
+    if (!table) {
+        console.error("Missing alertsTable element");
+        return;
+    }
+
+    try {
+        const response = await fetch("/alerts");
+
+        if (!response.ok) {
+            throw new Error("HTTP error: " + response.status);
+        }
+
+        const data = await response.json();
+        const alerts = Array.isArray(data) ? data : data.alerts;
+
+        table.innerHTML = "";
+
+        if (!Array.isArray(alerts) || alerts.length === 0) {
+            table.innerHTML =
+                '<tr><td colspan="8">No security alerts found.</td></tr>';
+            return;
+        }
+
+        for (const alert of alerts) {
+            const row = document.createElement("tr");
+
+            const values = [
+                alert.id ?? "-",
+                alert.timestamp ?? "-",
+                alert.severity ?? "LOW",
+                alert.alert_type ?? "-",
+                alert.source_ip ?? "-",
+                alert.destination_ip ?? "-",
+                alert.description ?? "-",
+                alert.risk ?? 0
+            ];
+
+            for (let i = 0; i < values.length; i++) {
+                const cell = document.createElement("td");
+
+                if (i === 2) {
+                    const badge = document.createElement("span");
+                    badge.className =
+                        "badge " + String(values[i]).toLowerCase();
+                    badge.textContent = String(values[i]);
+                    cell.appendChild(badge);
+                } else {
+                    cell.textContent = String(values[i]);
+                }
+
+                row.appendChild(cell);
+            }
+
+            table.appendChild(row);
+        }
+    } catch (error) {
+        console.error("Failed to load alerts:", error);
+        table.innerHTML =
+            '<tr><td colspan="8">Unable to load alerts. Check the server.</td></tr>';
+    }
+} 
