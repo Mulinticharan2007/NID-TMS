@@ -203,7 +203,7 @@ Start the FastAPI application using:
 python -m uvicorn main:app --reload
 ```
 
-When FastAPI starts, NID-TMS starts its packet monitor in the background. Traffic, packet metrics and alerts refresh every second in the dashboard. The packet table is also refreshed every second. Do not start the standalone capture script at the same time, because that would capture and store packets twice. Live capture may require administrator privileges and a working Npcap installation on Windows.
+When FastAPI starts, NID-TMS starts its packet monitor in the background. On Windows, HIGH and CRITICAL detections play the system alarm directly from the monitoring process; this does not depend on browser audio or notification permissions. Traffic, packet metrics and alerts refresh every second in the dashboard. The packet table is also refreshed every second. Do not start the standalone capture script at the same time, because that would capture and store packets twice. Live capture may require administrator privileges and a working Npcap installation on Windows.
 
 To select a different adapter in PowerShell, set `NID_NETWORK_INTERFACE` before starting Uvicorn:
 

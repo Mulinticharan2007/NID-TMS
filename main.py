@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 
+from alerts.alarm import alarm_available
 from analyzer.risk_scoring import calculate_risk_score as _calculate_risk_score
 from analyzer.traffic_stats import get_stats as get_lifetime_traffic_stats
 from analyzer.traffic_stats import traffic_stats as current_session_traffic_stats
@@ -319,6 +320,7 @@ def monitoring_endpoint():
     return {
         **packet_monitor.snapshot(),
         "stats": dict(current_session_traffic_stats),
+        "alarm_available": alarm_available(),
     }
 
 

@@ -92,6 +92,7 @@ h1 { margin:0; font-size:19px; line-height:1.25; letter-spacing:-.35px; }
 .clock strong { color:#e8effc; font-size:17px; font-variant-numeric:tabular-nums; letter-spacing:1px; }
 .clock small { margin-top:3px; color:#7789a5; font-size:8px; }
 
+.alarm-mode { display:inline-flex; align-items:center; padding:7px 9px; color:#76e2b4; border:1px solid #285744; border-radius:7px; background:#12261f; font-size:9px; white-space:nowrap; }
 .status {
     display:inline-flex; align-items:center; gap:7px; padding:7px 10px;
     color:#b9c8df; border:1px solid #243653; border-radius:7px;
@@ -190,8 +191,6 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
 .chart-head { min-height:35px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .chart-head .panel-sub { margin-top:4px; }
 .signal-symbol.green { color:var(--green); }
-.sound-toggle { padding:7px 9px; border-color:#5b3d3b; color:#ffb1a9; background:#241b2a; font-size:9px; white-space:nowrap; }
-.sound-toggle.on { color:#bff6dc; border-color:#26624e; background:#122b28; }
 .toast-stack { position:fixed; z-index:50; right:18px; bottom:18px; display:grid; gap:8px; width:min(360px,calc(100vw - 36px)); }
 .alert-toast { display:grid; grid-template-columns:7px minmax(0,1fr) 24px; gap:10px; padding:12px; border:1px solid #71384a; border-radius:10px; background:rgba(27,20,35,.97); box-shadow:0 14px 38px rgba(0,0,0,.45); animation:toast-in .2s ease-out; }
 .alert-toast-mark { width:7px; height:7px; margin-top:4px; border-radius:50%; background:var(--red); box-shadow:0 0 12px var(--red); }
@@ -296,7 +295,7 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
     </div>
     <div class="actions">
         <span class="status" id="connectionStatus">Checking server</span>
-        <button type="button" id="soundToggle" class="sound-toggle" aria-pressed="false">Enable alarm sound</button>
+        <span class="alarm-mode" id="alarmModeSignal">Automatic HIGH / CRITICAL alarm</span>
         <div class="clock"><strong id="dashboardClock">--:--:--</strong><small id="dashboardDate">Local time</small></div>
         <button type="button" id="refreshButton" onclick="refreshDashboard()">Refresh</button>
     </div>
@@ -570,9 +569,6 @@ let alertsLoading = false;
 let trafficLoading = false;
 let monitorLoading = false;
 let knownAlertIds = new Set();
-let alertSoundEnabled = false;
-let alertAudioContext = null;
-let lastHighAlertSoundAt = 0;
 
 function updateDashboardClock() {
     const now = new Date();
@@ -872,60 +868,7 @@ function alertIdentity(alert) {
         : [alert.timestamp,alert.alert_type,alert.description].join("|");
 }
 
-function playHighAlertSound() {
-    if (!alertSoundEnabled || !alertAudioContext) return;
-    if (Date.now() - lastHighAlertSoundAt < 1800) return;
-    lastHighAlertSoundAt = Date.now();
-    const context = alertAudioContext;
-    const startAt = context.currentTime;
-    [880,660,880].forEach((frequency,index) => {
-        const start = startAt + index * .22;
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.type = "sine";
-        oscillator.frequency.setValueAtTime(frequency,start);
-        gain.gain.setValueAtTime(.0001,start);
-        gain.gain.exponentialRampToValueAtTime(.2,start+.018);
-        gain.gain.exponentialRampToValueAtTime(.0001,start+.16);
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-        oscillator.start(start);
-        oscillator.stop(start+.17);
-    });
-}
-
-async function toggleAlertSound() {
-    const button = byId("soundToggle");
-    if (alertSoundEnabled) {
-        alertSoundEnabled = false;
-        button.classList.remove("on");
-        button.setAttribute("aria-pressed","false");
-        button.textContent = "Enable alarm sound";
-        return;
-    }
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) {
-        alert("This browser does not support web audio alerts.");
-        return;
-    }
-    try {
-        alertAudioContext = alertAudioContext || new AudioContextClass();
-        await alertAudioContext.resume();
-        alertSoundEnabled = true;
-        button.classList.add("on");
-        button.setAttribute("aria-pressed","true");
-        button.textContent = "Alarm sound on";
-        if ("Notification" in window && Notification.permission === "default") {
-            await Notification.requestPermission();
-        }
-    } catch (error) {
-        console.error("Unable to enable alert sound:",error);
-        alert("The browser could not enable alarm sound. Check site audio permissions.");
-    }
-}
-
 function showHighAlertNotification(alert) {
-    playHighAlertSound();
     const stack = byId("alertToasts");
     const toast = document.createElement("div");
     toast.className = "alert-toast";
@@ -946,17 +889,7 @@ function showHighAlertNotification(alert) {
     stack.prepend(toast);
     while (stack.children.length > 4) stack.lastElementChild.remove();
     window.setTimeout(() => toast.remove(),10000);
-
-    if ("Notification" in window && Notification.permission === "granted") {
-        const notification = new Notification(heading.textContent, {
-            body:description.textContent,
-            tag:"nid-tms-alert-" + alertIdentity(alert),
-            renotify:false
-        });
-        notification.onclick = () => window.focus();
-    }
 }
-
 function detectNewHighAlerts(received) {
     const initialLoad = !alertsLoaded;
     received.forEach(alert => {
@@ -1477,7 +1410,6 @@ byId("trafficSearch").addEventListener("input",renderTraffic);
 byId("protocolFilter").addEventListener("change",renderTraffic);
 
 setupSidebarNavigation();
-byId("soundToggle").addEventListener("click",toggleAlertSound);
 updateDashboardClock();
 setInterval(updateDashboardClock,1000);
 byId("allAlertsButton").addEventListener("click", () => {

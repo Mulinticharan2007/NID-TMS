@@ -1,10 +1,12 @@
 from datetime import datetime
+from alerts.alarm import play_high_alert
 import os
 
 ALERT_FILE = "alerts/security_alerts.log"
 
 
 def save_alert(severity, message):
+    play_high_alert(severity, message)
     os.makedirs("alerts", exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
