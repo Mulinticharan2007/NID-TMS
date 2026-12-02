@@ -88,6 +88,10 @@ main { min-width:0; flex:1; padding:17px 20px 20px; }
 h1 { margin:0; font-size:19px; line-height:1.25; letter-spacing:-.35px; }
 .subtitle { color:var(--muted); font-size:10px; margin-top:5px; }
 .actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.clock { display:flex; flex-direction:column; align-items:flex-end; padding:0 6px; }
+.clock strong { color:#e8effc; font-size:17px; font-variant-numeric:tabular-nums; letter-spacing:1px; }
+.clock small { margin-top:3px; color:#7789a5; font-size:8px; }
+
 .status {
     display:inline-flex; align-items:center; gap:7px; padding:7px 10px;
     color:#b9c8df; border:1px solid #243653; border-radius:7px;
@@ -151,6 +155,71 @@ tbody tr:hover { background:#17243a; }
 .tab-view.active { display:block; }
 .section-anchor { scroll-margin-top:20px; }
 footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
+.overview-layout { display:grid; grid-template-columns:minmax(205px,.82fr) minmax(420px,2.25fr) minmax(230px,.95fr); gap:12px; align-items:start; }
+.overview-left,.overview-main,.overview-right { min-width:0; }
+.overview-panel { margin-bottom:12px; }
+.ring-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 8px; padding:15px 10px 17px; }
+.ring-item { display:flex; align-items:center; flex-direction:column; gap:5px; color:#c4d0e4; font-size:10px; }
+.ring-item small { color:#71829e; font-size:9px; }
+.ring { --ring-color:var(--blue); --ring-value:0%; width:76px; height:76px; display:grid; place-items:center; position:relative; border-radius:50%; background:conic-gradient(var(--ring-color) var(--ring-value),#25324a 0); box-shadow:0 0 19px color-mix(in srgb,var(--ring-color) 12%,transparent); }
+.ring::before { content:""; position:absolute; inset:6px; border-radius:50%; background:#121c30; box-shadow:inset 0 0 0 1px #23314b; }
+.ring strong { position:relative; z-index:1; color:#ecf3ff; font-size:15px; }
+#ringTCP { --ring-color:var(--blue); } #ringUDP { --ring-color:var(--purple); } #ringICMP { --ring-color:var(--cyan); } #ringOther { --ring-color:var(--orange); }
+.signal-list { padding:4px 13px 8px; }
+.signal-row { display:flex; align-items:center; gap:9px; min-height:49px; border-bottom:1px solid #1d2a41; }
+.signal-row:last-child { border-bottom:0; }
+.signal-symbol { width:18px; text-align:center; font-size:13px; }
+.signal-symbol.blue { color:var(--blue); } .signal-symbol.cyan { color:var(--cyan); } .signal-symbol.orange { color:var(--orange); }
+.signal-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
+.signal-copy strong { font-size:9px; font-weight:650; }
+.signal-copy small { color:#7486a2; font-size:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.signal-state { color:#aebbd0; font-size:8px; font-weight:700; }
+.metric-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:11px; }
+.metric-grid .card { padding:13px 11px 11px; }
+.metric-grid .card-label { min-height:22px; font-size:8px; letter-spacing:.55px; margin-bottom:10px; }
+.metric-grid .card-value { font-size:22px; }
+.metric-grid .card-foot { font-size:8px; }
+.chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+.chart-panel { margin:0; padding:12px 13px 9px; }
+.chart-head { min-height:35px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.chart-head .panel-sub { margin-top:4px; }
+.chart-tag { flex:none; padding:4px 6px; border-radius:5px; border:1px solid #2b3a55; color:#91a5c3; background:#131e32; font-size:7px; font-weight:800; letter-spacing:.7px; }
+.cyan-tag { color:#58d7df; } .blue-tag { color:#83b4ff; } .red-tag { color:#ff8b9b; } .purple-tag { color:#c19aff; }
+.chart-value-line { display:flex; align-items:baseline; gap:7px; margin:8px 0 -4px; }
+.chart-value-line strong { color:#e8f0fe; font-size:20px; font-variant-numeric:tabular-nums; }
+.chart-value-line span { color:#71829e; font-size:8px; }
+.monitor-chart { width:100%; height:155px; display:block; overflow:visible; }
+.short-chart { height:132px; }
+.chart-foot { display:flex; justify-content:space-between; gap:6px; color:#6e809c; font-size:8px; }
+.chart-legend { display:flex; gap:13px; margin-top:8px; color:#8d9db6; font-size:8px; }
+.legend-dot { display:inline-block; width:6px; height:6px; margin-right:4px; border-radius:50%; }
+.chart-wide { grid-column:1 / -1; }
+.live-alert-panel { margin-bottom:11px; }
+.live-alert-panel .panel-head { min-height:52px; padding:11px 12px; }
+.live-alert-panel .panel-title { font-size:11px; }
+.live-alert-panel .panel-sub { font-size:8px; }
+.quiet-button { padding:5px 7px; color:#9db0cd; border-color:#283854; background:#131e32; font-size:8px; }
+.live-alert-list { max-height:330px; overflow:auto; padding:4px 9px 7px; }
+.live-alert { display:grid; grid-template-columns:6px minmax(0,1fr); gap:8px; padding:9px 3px; border-bottom:1px solid #1c2940; }
+.live-alert:last-child { border-bottom:0; }
+.alert-mark { width:5px; height:5px; margin-top:4px; border-radius:50%; background:var(--orange); box-shadow:0 0 8px currentColor; }
+.alert-mark.high { background:var(--red); } .alert-mark.medium { background:var(--orange); } .alert-mark.low { background:var(--green); }
+.live-alert-title { display:flex; justify-content:space-between; gap:6px; align-items:center; }
+.live-alert-title strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#dfe9f8; font-size:9px; }
+.live-alert-title span { flex:none; color:#8292aa; font-size:7px; }
+.live-alert p { margin:4px 0 0; color:#8393ad; font-size:8px; line-height:1.45; overflow-wrap:anywhere; }
+.live-alert .live-alert-ip { color:#77b8ff; font-family:Consolas,monospace; }
+.empty-feed { padding:18px 8px; color:#7c8da7; text-align:center; font-size:9px; }
+.severity-panel,.intelligence-panel,.posture-panel { padding:12px; }
+.severity-panel .stat-row { padding:7px 0; }
+.severity-panel .bar { margin-top:-1px; margin-bottom:3px; }
+.severity-dot { display:inline-block; width:6px; height:6px; margin-right:6px; border-radius:50%; }
+.high-dot { background:var(--red); } .medium-dot { background:var(--orange); } .low-dot { background:var(--green); }
+.posture-panel .stat-row,.intelligence-panel .stat-row { padding:8px 0; font-size:9px; }
+@media(max-width:1450px) { .overview-layout { grid-template-columns:minmax(190px,.78fr) minmax(400px,2fr); } .overview-right { grid-column:1 / -1; display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:11px; align-items:start; } .overview-right .panel { margin-bottom:0; } .live-alert-list { max-height:260px; } }
+@media(max-width:1050px) { .overview-layout { grid-template-columns:minmax(180px,.8fr) minmax(0,1.8fr); } .metric-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .overview-right { grid-template-columns:repeat(2,minmax(0,1fr)); } .live-alert-panel { grid-column:1 / -1; } }
+@media(max-width:720px) { .overview-layout { grid-template-columns:1fr; } .overview-left { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .overview-left .panel { margin:0; } .overview-main { grid-row:1; } .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .chart-grid { grid-template-columns:1fr; } .chart-wide { grid-column:auto; } .overview-right { grid-template-columns:1fr; } .live-alert-panel { grid-column:auto; } }
+@media(max-width:460px) { .overview-left { grid-template-columns:1fr; } .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:1250px) {
     .sidebar { width:176px; flex-basis:176px; }
     main { padding:15px; }
@@ -194,13 +263,13 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
         <div><div class="brand">NID-<span>TMS</span></div><div class="brand-sub">NETWORK DEFENSE CENTER</div></div>
     </div>
     <div class="nav-label">MONITORING</div>
-    <button type="button" class="nav-item active" data-target="overviewView"><span class="nav-icon" aria-hidden="true">▦</span>Security Overview</button>
-    <button type="button" class="nav-item" data-target="trafficView"><span class="nav-icon" aria-hidden="true">⌁</span>Network Traffic</button>
-    <button type="button" class="nav-item" data-target="alertsView"><span class="nav-icon" aria-hidden="true">♧</span>Security Alerts</button>
+    <button type="button" class="nav-item active" data-target="overviewView"><span class="nav-icon" aria-hidden="true">&#9638;</span>Security Overview</button>
+    <button type="button" class="nav-item" data-target="trafficView"><span class="nav-icon" aria-hidden="true">&#8767;</span>Network Traffic</button>
+    <button type="button" class="nav-item" data-target="alertsView"><span class="nav-icon" aria-hidden="true">&#9888;</span>Security Alerts</button>
     <div class="nav-label">MANAGEMENT</div>
-    <button type="button" class="nav-item" id="reportsButton"><span class="nav-icon" aria-hidden="true">▤</span>Reports</button>
-    <button type="button" class="nav-item" id="settingsButton"><span class="nav-icon" aria-hidden="true">⚙</span>Settings</button>
-    <div class="sidebar-note"><strong>Detection engine</strong><br>Rule-based monitoring<br><span style="color:var(--green)">● Dashboard ready</span></div>
+    <button type="button" class="nav-item" id="reportsButton"><span class="nav-icon" aria-hidden="true">&#9776;</span>Reports</button>
+    <button type="button" class="nav-item" id="settingsButton"><span class="nav-icon" aria-hidden="true">&#9881;</span>Settings</button>
+    <div class="sidebar-note"><strong>Detection engine</strong><br>Rule-based monitoring<br><span style="color:var(--green)">&#9679; Dashboard ready</span></div>
 </aside>
 
 <main>
@@ -211,62 +280,107 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
     </div>
     <div class="actions">
         <span class="status" id="connectionStatus">Checking server</span>
-        <button type="button" id="refreshButton" onclick="refreshDashboard()">↻ &nbsp; Refresh</button>
+        <div class="clock"><strong id="dashboardClock">--:--:--</strong><small id="dashboardDate">Local time</small></div>
+        <button type="button" id="refreshButton" onclick="refreshDashboard()">Refresh</button>
     </div>
 </header>
 
 <div class="tab-view active" id="overviewView">
-<section class="grid" id="overviewSection">
-    <div class="card">
-        <div class="card-label">TOTAL SECURITY ALERTS</div>
-        <div class="card-value blue" id="totalAlerts">-</div>
-        <div class="card-foot">Records returned by alerts API</div>
-    </div>
-    <div class="card">
-        <div class="card-label">HIGH SEVERITY</div>
-        <div class="card-value red" id="highAlerts">-</div>
-        <div class="card-foot">Alerts classified as HIGH</div>
-    </div>
-    <div class="card">
-        <div class="card-label">MEDIUM SEVERITY</div>
-        <div class="card-value orange" id="mediumAlerts">-</div>
-        <div class="card-foot">Alerts classified as MEDIUM</div>
-    </div>
-    <div class="card">
-        <div class="card-label">LOW SEVERITY</div>
-        <div class="card-value green" id="lowAlerts">-</div>
-        <div class="card-foot">Alerts classified as LOW</div>
-    </div>
-    <div class="card">
-        <div class="card-label">AVERAGE ALERT RISK</div>
-        <div class="card-value orange" id="riskScore">-</div>
-        <div class="card-foot">Average individual alert risk, out of 100</div>
-    </div>
-</section>
+<div class="overview-layout">
+    <div class="overview-left">
+        <section class="panel overview-panel">
+            <div class="panel-head"><div><div class="panel-title">Traffic Composition</div><div class="panel-sub">Share of packets in the current capture session</div></div></div>
+            <div class="ring-grid">
+                <div class="ring-item"><div class="ring" id="ringTCP"><strong id="shareTCP">0%</strong></div><span>TCP</span><small id="countTCP">0 packets</small></div>
+                <div class="ring-item"><div class="ring" id="ringUDP"><strong id="shareUDP">0%</strong></div><span>UDP</span><small id="countUDP">0 packets</small></div>
+                <div class="ring-item"><div class="ring" id="ringICMP"><strong id="shareICMP">0%</strong></div><span>ICMP</span><small id="countICMP">0 packets</small></div>
+                <div class="ring-item"><div class="ring" id="ringOther"><strong id="shareOther">0%</strong></div><span>Other</span><small id="countOther">0 packets</small></div>
+            </div>
+        </section>
 
-<section class="bottom-grid">
-    <div class="panel mini-panel">
-        <div class="panel-title">Severity Distribution</div>
-        <div class="panel-sub">Based on all loaded alert records</div>
-        <div class="stat-row"><span>High</span><strong id="highSummary">-</strong></div>
-        <div class="bar"><span id="highBar" style="width:0;background:var(--red)"></span></div>
-        <div class="stat-row"><span>Medium</span><strong id="mediumSummary">-</strong></div>
-        <div class="bar"><span id="mediumBar" style="width:0;background:var(--orange)"></span></div>
-        <div class="stat-row"><span>Low</span><strong id="lowSummary">-</strong></div>
-        <div class="bar"><span id="lowBar" style="width:0;background:var(--green)"></span></div>
-        <div class="stat-row"><span>Total</span><strong id="severityTotal">-</strong></div>
+        <section class="panel overview-panel">
+            <div class="panel-head"><div><div class="panel-title">Monitoring Signals</div><div class="panel-sub">Observed status from the local API and stored records</div></div></div>
+            <div class="signal-list">
+                <div class="signal-row"><span class="signal-symbol blue">+</span><div class="signal-copy"><strong>Dashboard API</strong><small id="apiSignalDetail">Checking connection</small></div><b id="apiSignalValue" class="signal-state">Checking</b></div>
+                <div class="signal-row"><span class="signal-symbol cyan">~</span><div class="signal-copy"><strong>Packet freshness</strong><small id="packetSignalDetail">Waiting for packet records</small></div><b id="packetSignalValue" class="signal-state">No data</b></div>
+                <div class="signal-row"><span class="signal-symbol orange">!</span><div class="signal-copy"><strong>Latest alert</strong><small id="alertSignalDetail">No alert records loaded</small></div><b id="alertSignalValue" class="signal-state">--</b></div>
+            </div>
+        </section>
+
+        <section class="panel mini-panel severity-panel">
+            <div class="panel-title">Severity Distribution</div>
+            <div class="panel-sub">Loaded alert records by severity</div>
+            <div class="stat-row"><span><i class="severity-dot high-dot"></i>High</span><strong id="highSummary">-</strong></div>
+            <div class="bar"><span id="highBar" style="width:0;background:var(--red)"></span></div>
+            <div class="stat-row"><span><i class="severity-dot medium-dot"></i>Medium</span><strong id="mediumSummary">-</strong></div>
+            <div class="bar"><span id="mediumBar" style="width:0;background:var(--orange)"></span></div>
+            <div class="stat-row"><span><i class="severity-dot low-dot"></i>Low</span><strong id="lowSummary">-</strong></div>
+            <div class="bar"><span id="lowBar" style="width:0;background:var(--green)"></span></div>
+            <div class="stat-row"><span>Total alerts</span><strong id="severityTotal">-</strong></div>
+        </section>
     </div>
-    <div class="panel mini-panel">
-        <div class="panel-title">Alert Intelligence</div>
-        <div class="panel-sub">Classification of returned alert records</div>
-        <div class="stat-row"><span>Port Scan Alerts</span><strong id="portScanCount">-</strong></div>
-        <div class="stat-row"><span>SYN Anomaly Alerts</span><strong id="synCount">-</strong></div>
-        <div class="stat-row"><span>ICMP Traffic Alerts</span><strong id="icmpCount">-</strong></div>
-        <div class="stat-row"><span>System Test Alerts</span><strong id="testCount">-</strong></div>
-        <div class="stat-row"><span>Other Alerts</span><strong id="otherCount">-</strong></div>
-        <div class="stat-row"><span>Total Classified</span><strong id="classifiedTotal">-</strong></div>
+
+    <div class="overview-main">
+        <section class="grid metric-grid" id="overviewSection">
+            <div class="card"><div class="card-label">TOTAL SECURITY ALERTS</div><div class="card-value blue" id="totalAlerts">-</div><div class="card-foot">Loaded alert records</div></div>
+            <div class="card"><div class="card-label">HIGH SEVERITY</div><div class="card-value red" id="highAlerts">-</div><div class="card-foot">Requires investigation</div></div>
+            <div class="card"><div class="card-label">MEDIUM SEVERITY</div><div class="card-value orange" id="mediumAlerts">-</div><div class="card-foot">Moderate risk signals</div></div>
+            <div class="card"><div class="card-label">LOW SEVERITY</div><div class="card-value green" id="lowAlerts">-</div><div class="card-foot">Lower risk indicators</div></div>
+            <div class="card"><div class="card-label">PACKETS OBSERVED</div><div class="card-value cyan" id="overviewPackets">-</div><div class="card-foot">Current session counter</div></div>
+            <div class="card"><div class="card-label">AVERAGE ALERT RISK</div><div class="card-value purple" id="riskScore">-</div><div class="card-foot">Individual risk, out of 100</div></div>
+        </section>
+
+        <section class="chart-grid">
+            <article class="panel chart-panel">
+                <div class="chart-head"><div><div class="panel-title">Live Packet Rate</div><div class="panel-sub">Packets per minute from successive API samples</div></div><span class="chart-tag cyan-tag">LIVE</span></div>
+                <div class="chart-value-line"><strong id="currentPpm">--</strong><span>packets/min</span></div>
+                <svg class="monitor-chart" id="trafficTrendChart" viewBox="0 0 640 220" role="img" aria-label="Live packet rate trend"></svg>
+                <div class="chart-foot"><span>Polling interval: 5 seconds</span><span id="overviewTrafficUpdated">Waiting for traffic data</span></div>
+            </article>
+            <article class="panel chart-panel">
+                <div class="chart-head"><div><div class="panel-title">Traffic Volume</div><div class="panel-sub">Observed bytes per second between samples</div></div><span class="chart-tag blue-tag">SESSION</span></div>
+                <div class="chart-value-line"><strong id="currentByteRate">--</strong><span>bytes/sec</span></div>
+                <svg class="monitor-chart" id="byteTrendChart" viewBox="0 0 640 220" role="img" aria-label="Traffic volume trend"></svg>
+                <div class="chart-foot"><span>Derived from capture counters</span><span id="overviewLiveBytes">0 bytes</span></div>
+            </article>
+            <article class="panel chart-panel chart-wide">
+                <div class="chart-head"><div><div class="panel-title">Security Alert Trend</div><div class="panel-sub">Alerts recorded during the last 24 hours</div></div><span class="chart-tag red-tag">24 HOURS</span></div>
+                <div class="chart-legend"><span><i class="legend-dot" style="background:var(--red)"></i>High / Critical</span><span><i class="legend-dot" style="background:var(--blue)"></i>All alerts</span></div>
+                <svg class="monitor-chart short-chart" id="alertTrendChart" viewBox="0 0 640 220" role="img" aria-label="Security alert trend over the last 24 hours"></svg>
+            </article>
+            <article class="panel chart-panel chart-wide">
+                <div class="chart-head"><div><div class="panel-title">Recent Packet Sizes</div><div class="panel-sub">Packet bytes from the latest records returned by SQLite</div></div><span class="chart-tag purple-tag">LATEST</span></div>
+                <svg class="monitor-chart short-chart" id="packetSizeChart" viewBox="0 0 640 220" role="img" aria-label="Recent packet sizes"></svg>
+            </article>
+        </section>
     </div>
-</section>
+
+    <aside class="overview-right">
+        <section class="panel live-alert-panel">
+            <div class="panel-head"><div><div class="panel-title">Real-Time Alerts</div><div class="panel-sub">Most recent stored detections</div></div><button type="button" class="quiet-button" id="allAlertsButton">View all</button></div>
+            <div class="live-alert-list" id="liveAlertList"><div class="empty-feed">Loading alert records...</div></div>
+        </section>
+        <section class="panel mini-panel intelligence-panel">
+            <div class="panel-title">Alert Intelligence</div>
+            <div class="panel-sub">Classification of loaded detections</div>
+            <div class="stat-row"><span>Port Scan</span><strong id="portScanCount">-</strong></div>
+            <div class="stat-row"><span>SYN Anomaly</span><strong id="synCount">-</strong></div>
+            <div class="stat-row"><span>ICMP Traffic</span><strong id="icmpCount">-</strong></div>
+            <div class="stat-row"><span>System Test</span><strong id="testCount">-</strong></div>
+            <div class="stat-row"><span>Other</span><strong id="otherCount">-</strong></div>
+            <div class="stat-row"><span>Total Classified</span><strong id="classifiedTotal">-</strong></div>
+        </section>
+        <section class="panel mini-panel posture-panel">
+            <div class="panel-title">Network Snapshot</div>
+            <div class="panel-sub">Totals reported by packet capture</div>
+            <div class="stat-row"><span>IPv4 packets</span><strong id="overviewIPv4">-</strong></div>
+            <div class="stat-row"><span>IPv6 packets</span><strong id="overviewIPv6">-</strong></div>
+            <div class="stat-row"><span>TCP packets</span><strong id="overviewTCP">-</strong></div>
+            <div class="stat-row"><span>UDP packets</span><strong id="overviewUDP">-</strong></div>
+            <div class="stat-row"><span>Total data</span><strong id="overviewBytes">-</strong></div>
+        </section>
+    </aside>
+</div>
 </div>
 
 <section class="panel tab-view" id="trafficView">
@@ -423,6 +537,14 @@ let trafficLoaded = false;
 let alertsLoading = false;
 let trafficLoading = false;
 
+function updateDashboardClock() {
+    const now = new Date();
+    byId("dashboardClock").textContent = now.toLocaleTimeString();
+    byId("dashboardDate").textContent = now.toLocaleDateString(undefined, {
+        year:"numeric", month:"short", day:"2-digit", weekday:"short"
+    });
+}
+
 function byId(id) {
     return document.getElementById(id);
 }
@@ -477,6 +599,235 @@ function setupSidebarNavigation() {
     byId("settingsButton").addEventListener("click", () => {
         alert("NID-TMS settings\n\nAlerts refresh every 15 seconds.\nTraffic refreshes every 5 seconds.\nAPI endpoints: /alerts and /traffic.");
     });
+}
+
+let trafficSamples = [];
+let previousTrafficCounters = null;
+
+function chartElement(name, attributes = {}) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+    Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
+    return element;
+}
+
+function renderLineChart(svgId, datasets, emptyMessage) {
+    const svg = byId(svgId);
+    if (!svg) return;
+    svg.replaceChildren();
+
+    const width = 640, height = 220;
+    const left = 38, right = 12, top = 15, bottom = 26;
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+    const values = datasets.flatMap(dataset => dataset.values).filter(Number.isFinite);
+    const maxValue = Math.max(1, ...values);
+
+    for (let tick = 0; tick <= 4; tick++) {
+        const y = top + plotHeight * tick / 4;
+        svg.appendChild(chartElement("line", {
+            x1:left, y1:y, x2:width-right, y2:y,
+            stroke:"#26334b", "stroke-width":"1"
+        }));
+        const label = chartElement("text", {
+            x:left-7, y:y+3, fill:"#71819c", "font-size":"9",
+            "text-anchor":"end", "font-family":"Segoe UI,Arial,sans-serif"
+        });
+        label.textContent = Math.round(maxValue * (4-tick) / 4).toLocaleString();
+        svg.appendChild(label);
+    }
+
+    let hasValues = false;
+    datasets.forEach(dataset => {
+        const seriesValues = dataset.values;
+        if (!seriesValues.length) return;
+        hasValues = true;
+        const points = seriesValues.map((value, index) => ({
+            x:left + plotWidth * (seriesValues.length === 1 ? .5 : index / (seriesValues.length-1)),
+            y:top + plotHeight - (Math.max(0, value) / maxValue) * plotHeight
+        }));
+        const pathData = points.map((point, index) =>
+            `${index === 0 ? "M" : "L"}${point.x.toFixed(1)},${point.y.toFixed(1)}`
+        ).join(" ");
+        svg.appendChild(chartElement("path", {
+            d:pathData, fill:"none", stroke:dataset.color,
+            "stroke-width":dataset.width || "2.5", "stroke-linecap":"round",
+            "stroke-linejoin":"round", opacity:".95"
+        }));
+        if (points.length > 1) {
+            const last = points[points.length-1];
+            svg.appendChild(chartElement("circle", {cx:last.x,cy:last.y,r:"5",fill:dataset.color,opacity:".18"}));
+            svg.appendChild(chartElement("circle", {cx:last.x,cy:last.y,r:"2.5",fill:"#f3f7ff"}));
+        }
+    });
+
+    const startLabel = chartElement("text", {x:left,y:height-5,fill:"#71819c","font-size":"8","font-family":"Segoe UI,Arial,sans-serif"});
+    startLabel.textContent = "OLDER";
+    svg.appendChild(startLabel);
+    const endLabel = chartElement("text", {x:width-right,y:height-5,fill:"#71819c","font-size":"8","text-anchor":"end","font-family":"Segoe UI,Arial,sans-serif"});
+    endLabel.textContent = "RECENT";
+    svg.appendChild(endLabel);
+
+    if (!hasValues || values.length === 0) {
+        const label = chartElement("text", {
+            x:width/2, y:top+plotHeight/2, fill:"#7485a0", "font-size":"11",
+            "text-anchor":"middle", "font-family":"Segoe UI,Arial,sans-serif"
+        });
+        label.textContent = emptyMessage;
+        svg.appendChild(label);
+    }
+}
+
+function recordTrafficSample(stats) {
+    const current = {
+        time:Date.now(),
+        packets:Number(stats.total_packets) || 0,
+        bytes:Number(stats.total_bytes) || 0
+    };
+    if (previousTrafficCounters) {
+        const elapsed = Math.max(1, (current.time - previousTrafficCounters.time) / 1000);
+        const packetDelta = current.packets >= previousTrafficCounters.packets
+            ? current.packets - previousTrafficCounters.packets : current.packets;
+        const byteDelta = current.bytes >= previousTrafficCounters.bytes
+            ? current.bytes - previousTrafficCounters.bytes : current.bytes;
+        trafficSamples.push({
+            time:current.time,
+            packetsPerMinute:packetDelta / elapsed * 60,
+            bytesPerSecond:byteDelta / elapsed
+        });
+        if (trafficSamples.length > 36) trafficSamples.shift();
+    }
+    previousTrafficCounters = current;
+
+    const latest = trafficSamples[trafficSamples.length-1];
+    byId("currentPpm").textContent = latest ? Math.round(latest.packetsPerMinute).toLocaleString() : "—";
+    byId("currentByteRate").textContent = latest ? Math.round(latest.bytesPerSecond).toLocaleString() : "—";
+    renderLineChart("trafficTrendChart", [
+        {values:trafficSamples.map(sample => sample.packetsPerMinute),color:"#28c7dd"}
+    ], "Waiting for the next traffic sample");
+    renderLineChart("byteTrendChart", [
+        {values:trafficSamples.map(sample => sample.bytesPerSecond),color:"#4d8cff"}
+    ], "Waiting for the next traffic sample");
+}
+
+function updateProtocolRings(stats) {
+    const protocols = [
+        {key:"TCP", count:Number(stats.tcp_packets)||0, color:"var(--blue)"},
+        {key:"UDP", count:Number(stats.udp_packets)||0, color:"var(--purple)"},
+        {key:"ICMP", count:Number(stats.icmp_packets)||0, color:"var(--cyan)"},
+        {key:"Other", count:Number(stats.other_packets)||0, color:"var(--orange)"}
+    ];
+    const total = protocols.reduce((sum, item) => sum + item.count, 0);
+    protocols.forEach(item => {
+        const percent = total ? Math.round(item.count / total * 100) : 0;
+        const key = item.key === "Other" ? "Other" : item.key;
+        const ring = byId("ring" + key);
+        if (ring) ring.style.setProperty("--ring-value", percent + "%");
+        byId("share" + key).textContent = percent + "%";
+        byId("count" + key).textContent = item.count.toLocaleString() + " packets";
+    });
+}
+
+function updateNetworkSnapshot(stats, traffic) {
+    byId("overviewPackets").textContent = Number(stats.total_packets||0).toLocaleString();
+    byId("overviewIPv4").textContent = Number(stats.ipv4_packets||0).toLocaleString();
+    byId("overviewIPv6").textContent = Number(stats.ipv6_packets||0).toLocaleString();
+    byId("overviewTCP").textContent = Number(stats.tcp_packets||0).toLocaleString();
+    byId("overviewUDP").textContent = Number(stats.udp_packets||0).toLocaleString();
+    byId("overviewBytes").textContent = Number(stats.total_bytes||0).toLocaleString() + " B";
+
+    const latest = traffic[0];
+    const state = byId("packetSignalValue");
+    const detail = byId("packetSignalDetail");
+    if (!latest) {
+        state.textContent = "No data";
+        detail.textContent = "No packet records returned";
+        state.style.color = "var(--muted)";
+        return;
+    }
+    const date = new Date(String(latest.timestamp||"").replace(" ","T"));
+    const validDate = Number.isFinite(date.getTime());
+    const ageSeconds = validDate ? Math.max(0,(Date.now()-date.getTime())/1000) : Infinity;
+    state.textContent = ageSeconds < 60 ? "Recent" : "Stale";
+    state.style.color = ageSeconds < 60 ? "var(--green)" : "var(--orange)";
+    detail.textContent = validDate
+        ? "Last packet " + date.toLocaleTimeString()
+        : "Latest packet timestamp unavailable";
+}
+
+function renderAlertFeed() {
+    const feed = byId("liveAlertList");
+    feed.replaceChildren();
+    const alerts = allAlerts.slice(0, 8);
+    if (!alerts.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-feed";
+        empty.textContent = "No alert records returned.";
+        feed.appendChild(empty);
+        return;
+    }
+    alerts.forEach(alert => {
+        const item = document.createElement("div");
+        item.className = "live-alert";
+        const severity = String(alert.severity||"LOW").toLowerCase();
+        const mark = document.createElement("span");
+        mark.className = "alert-mark " + (severity === "critical" ? "high" : severity);
+        const body = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "live-alert-title";
+        const name = document.createElement("strong");
+        name.textContent = safeText(alert.alert_type,"Security alert");
+        const time = document.createElement("span");
+        time.textContent = safeText(alert.timestamp,"");
+        title.append(name,time);
+        const description = document.createElement("p");
+        description.textContent = safeText(alert.description,"No description");
+        body.append(title,description);
+        item.append(mark,body);
+        feed.appendChild(item);
+    });
+}
+
+function renderAlertTrend() {
+    const now = Date.now();
+    const all = Array(12).fill(0);
+    const high = Array(12).fill(0);
+    allAlerts.forEach(alert => {
+        const date = new Date(String(alert.timestamp||"").replace(" ","T"));
+        if (!Number.isFinite(date.getTime())) return;
+        const age = now - date.getTime();
+        if (age < 0 || age >= 24*60*60*1000) return;
+        const bucket = 11 - Math.floor(age / (2*60*60*1000));
+        all[bucket]++;
+        if (["HIGH","CRITICAL"].includes(String(alert.severity||"").toUpperCase())) high[bucket]++;
+    });
+    if (all.every(count => count === 0)) {
+        renderLineChart("alertTrendChart", [], "No alerts recorded in the last 24 hours");
+    } else {
+        renderLineChart("alertTrendChart", [
+            {values:all,color:"#4d8cff",width:"2"},
+            {values:high,color:"#ff6178",width:"2.5"}
+        ], "No alerts recorded in the last 24 hours");
+    }
+}
+
+function renderPacketSizes() {
+    const sizes = allTraffic.slice(0,30).reverse()
+        .map(packet => Number(packet.packet_size))
+        .filter(value => Number.isFinite(value) && value >= 0);
+    renderLineChart("packetSizeChart", [
+        {values:sizes,color:"#a66cff",width:"2"}
+    ], "No packet size samples available");
+}
+
+function updateLatestAlertSignal() {
+    const latest = allAlerts[0];
+    byId("alertSignalValue").textContent = latest ? String(latest.severity||"Alert").toUpperCase() : "—";
+    byId("alertSignalDetail").textContent = latest
+        ? safeText(latest.timestamp,"Latest record")
+        : "No alert records loaded";
+    byId("alertSignalValue").style.color = latest
+        ? (severityClass(latest.severity) === "high" ? "var(--red)" : severityClass(latest.severity) === "medium" ? "var(--orange)" : "var(--green)")
+        : "var(--muted)";
 }
 
 function classifyAlert(alert) {
@@ -646,6 +997,12 @@ async function loadAlerts() {
 
         allAlerts = received;
         alertsLoaded = true;
+        byId("apiSignalValue").textContent = "Online";
+        byId("apiSignalValue").style.color = "var(--green)";
+        byId("apiSignalDetail").textContent = "Alerts endpoint responding";
+        renderAlertFeed();
+        renderAlertTrend();
+        updateLatestAlertSignal();
         status.textContent = "API Connected";
         status.style.color = "var(--green)";
         updateSummary();
@@ -656,6 +1013,9 @@ async function loadAlerts() {
         console.error("Unable to load alerts:", error);
         status.textContent = "API Disconnected";
         status.style.color = "var(--red)";
+        byId("apiSignalValue").textContent = "Offline";
+        byId("apiSignalValue").style.color = "var(--red)";
+        byId("apiSignalDetail").textContent = "Unable to reach alerts endpoint";
         if (!alertsLoaded) {
             setMessage(table, "Cannot load alerts. Start the FastAPI server and refresh this page.", true);
             byId("resultCount").textContent = "No alert data loaded.";
@@ -772,8 +1132,14 @@ async function loadTraffic() {
 
         const stats = data.stats || {};
         const lifetime = data.lifetime_traffic || {};
+        recordTrafficSample(stats);
+        updateProtocolRings(stats);
+        updateNetworkSnapshot(stats, allTraffic);
+        renderPacketSizes();
 
         byId("trafficBytes").textContent = safeText(stats.total_bytes, 0);
+        byId("overviewLiveBytes").textContent = Number(stats.total_bytes||0).toLocaleString() + " bytes";
+        byId("overviewTrafficUpdated").textContent = "Updated " + new Date().toLocaleTimeString();
 
         byId("lifetimeTotalPackets").textContent = safeText(lifetime.total_packets, 0);
         byId("lifetimeIPv4").textContent = safeText(lifetime.ipv4_packets, 0);
@@ -925,6 +1291,13 @@ byId("trafficSearch").addEventListener("input",renderTraffic);
 byId("protocolFilter").addEventListener("change",renderTraffic);
 
 setupSidebarNavigation();
+updateDashboardClock();
+setInterval(updateDashboardClock,1000);
+byId("allAlertsButton").addEventListener("click", () => {
+    const target = byId("alertsView");
+    document.querySelectorAll(".tab-view").forEach(view => view.classList.toggle("active", view === target));
+    document.querySelectorAll(".nav-item[data-target]").forEach(nav => nav.classList.toggle("active", nav.dataset.target === "alertsView"));
+});
 loadAlerts();
 loadTraffic();
 setInterval(loadAlerts,15000);
