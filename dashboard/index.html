@@ -148,6 +148,12 @@ tbody tr:hover { background:#17243a; }
 .badge.medium { color:#ffd080; background:#45331e; }
 .badge.low { color:#67e7b9; background:#163b32; }
 .risk { color:#f3c66c; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.alert-log-table-wrap { max-height:min(68vh,760px); overflow:auto; }
+.pagination-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 13px; border-top:1px solid #1d2a41; background:#10192b; }
+.pagination-summary { color:#a9b8ce; font-size:9px; font-variant-numeric:tabular-nums; }
+.pagination-actions { display:flex; gap:6px; }
+.pagination-actions button { padding:6px 9px; font-size:9px; }
+.pagination-actions button:disabled { color:#596a84; border-color:#23304a; background:#10192b; opacity:.7; cursor:not-allowed; }
 .table-footer { padding:10px 14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; color:#788aa6; font-size:9px; border-top:1px solid #1d2a41; }
 .message { padding:22px; text-align:center; color:var(--muted); }
 .message.error { color:var(--red); }
@@ -509,13 +515,14 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
             <select id="severityFilter" aria-label="Filter by severity">
                 <option value="ALL">All severities</option>
                 <option value="HIGH">High</option>
+                <option value="CRITICAL">Critical</option>
                 <option value="MEDIUM">Medium</option>
                 <option value="LOW">Low</option>
             </select>
             <button type="button" onclick="downloadCSV()">Export CSV</button>
         </div>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap alert-log-table-wrap">
         <table>
             <thead><tr>
                 <th>ID / TIME</th><th>SEVERITY</th><th>ALERT TYPE</th>
@@ -525,6 +532,15 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
                 <tr><td colspan="7" class="message">Connecting to NID-TMS API...</td></tr>
             </tbody>
         </table>
+    </div>
+    <div class="pagination-bar" aria-label="Alert log pages">
+        <span class="pagination-summary" id="alertsPageSummary">Page 1 of 1</span>
+        <div class="pagination-actions">
+            <button type="button" id="alertsFirstPage" aria-label="First alert page">First</button>
+            <button type="button" id="alertsPreviousPage" aria-label="Previous alert page">Previous</button>
+            <button type="button" id="alertsNextPage" aria-label="Next alert page">Next</button>
+            <button type="button" id="alertsLastPage" aria-label="Last alert page">Last</button>
+        </div>
     </div>
     <div class="table-footer">
         <span id="resultCount">Waiting for alert data...</span>
@@ -543,6 +559,9 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
 <script>
 "use strict";
 
+const ALERTS_PAGE_SIZE = 100;
+let alertsPage = 1;
+let alertsPageAnchorId = null;
 let allAlerts = [];
 let allTraffic = [];
 let alertsLoaded = false;
@@ -1216,18 +1235,21 @@ function getFilteredAlerts() {
 function renderAlerts() {
     const table = byId("alertsTable");
     const filtered = getFilteredAlerts();
+    const pageCount = Math.max(1,Math.ceil(filtered.length / ALERTS_PAGE_SIZE));
+    alertsPage = Math.min(Math.max(1,alertsPage),pageCount);
+    const start = (alertsPage-1) * ALERTS_PAGE_SIZE;
+    const pageAlerts = filtered.slice(start,start + ALERTS_PAGE_SIZE);
+    alertsPageAnchorId = pageAlerts.length ? alertIdentity(pageAlerts[0]) : null;
 
     table.replaceChildren();
-
-    if (!filtered.length) {
+    if (!pageAlerts.length) {
         setMessage(table, "No alerts match your search or filter.");
     } else {
-        filtered.forEach(alert => {
+        pageAlerts.forEach(alert => {
             const row = document.createElement("tr");
 
             const timeCell = document.createElement("td");
-            timeCell.textContent =
-                "#" + safeText(alert.id) + "\n" + safeText(alert.timestamp);
+            timeCell.textContent = "#" + safeText(alert.id) + "\n" + safeText(alert.timestamp);
             timeCell.style.whiteSpace = "pre-line";
             row.appendChild(timeCell);
 
@@ -1243,7 +1265,6 @@ function renderAlerts() {
             row.appendChild(typeCell);
 
             const ips = getAlertIPs(alert);
-
             const sourceCell = document.createElement("td");
             sourceCell.className = "ip";
             sourceCell.textContent = ips.source;
@@ -1261,19 +1282,22 @@ function renderAlerts() {
 
             const riskCell = document.createElement("td");
             riskCell.className = "risk";
-
             const risk = Number(alert.risk);
-            riskCell.textContent = Number.isFinite(risk)
-                ? risk + "/100"
-                : "N/A";
-
+            riskCell.textContent = Number.isFinite(risk) ? risk + "/100" : "N/A";
             row.appendChild(riskCell);
             table.appendChild(row);
         });
     }
 
+    const firstShown = filtered.length ? start + 1 : 0;
+    const lastShown = Math.min(start + ALERTS_PAGE_SIZE,filtered.length);
     byId("resultCount").textContent =
-        "Showing " + filtered.length + " of " + allAlerts.length + " alerts";
+        `Showing ${firstShown}-${lastShown} of ${filtered.length} matching alerts (${allAlerts.length} total)`;
+    byId("alertsPageSummary").textContent = `Page ${alertsPage} of ${pageCount}`;
+    byId("alertsFirstPage").disabled = alertsPage <= 1;
+    byId("alertsPreviousPage").disabled = alertsPage <= 1;
+    byId("alertsNextPage").disabled = alertsPage >= pageCount;
+    byId("alertsLastPage").disabled = alertsPage >= pageCount;
 }
 
 async function loadTraffic() {
@@ -1443,8 +1467,12 @@ async function refreshDashboard() {
     }
 }
 
-byId("searchInput").addEventListener("input",renderAlerts);
-byId("severityFilter").addEventListener("change",renderAlerts);
+byId("searchInput").addEventListener("input",() => { alertsPage=1; alertsPageAnchorId=null; renderAlerts(); });
+byId("severityFilter").addEventListener("change",() => { alertsPage=1; alertsPageAnchorId=null; renderAlerts(); });
+byId("alertsFirstPage").addEventListener("click",() => { alertsPage=1; alertsPageAnchorId=null; renderAlerts(); });
+byId("alertsPreviousPage").addEventListener("click",() => { alertsPage=Math.max(1,alertsPage-1); alertsPageAnchorId=null; renderAlerts(); });
+byId("alertsNextPage").addEventListener("click",() => { alertsPage++; alertsPageAnchorId=null; renderAlerts(); });
+byId("alertsLastPage").addEventListener("click",() => { alertsPage=Math.ceil(getFilteredAlerts().length/ALERTS_PAGE_SIZE); alertsPageAnchorId=null; renderAlerts(); });
 byId("trafficSearch").addEventListener("input",renderTraffic);
 byId("protocolFilter").addEventListener("change",renderTraffic);
 
