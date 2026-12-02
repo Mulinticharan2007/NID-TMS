@@ -260,6 +260,7 @@ python -m pytest .\tests\test_pdf_report_generator.py -v
 - Detection results are rule-based indicators and do not prove that an attack has occurred.
 - Investigate alerts before treating an IP address or activity as malicious.
 - Avoid sharing captured traffic containing sensitive information.
+- IPv6 packets are included in traffic monitoring and statistics, but current intrusion-detection rules primarily process IPv4 packets. IPv6-specific intrusion detection is a future improvement.
 
 ## Current Project Status
 
@@ -278,12 +279,13 @@ The following components have been implemented:
 - PDF security report generation.
 - Automated test suite.
 
-The project has passed **25 automated tests** in the latest verified test run.
+The project has passed **68 automated tests** in the latest verified test run.
 
 ## Future Improvements
 
 - Machine learning-based anomaly detection.
 - Advanced threat intelligence integration.
+- IPv6-specific intrusion detection.
 - Improved detection accuracy.
 - User authentication and role-based access.
 - More detailed security analytics.

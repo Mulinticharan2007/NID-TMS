@@ -35,7 +35,7 @@ def save_alert(
     source_ip,
     destination_ip,
     description,
-    risk_score=0,
+    risk_score,
     correlation_key=None
 ):
 

@@ -14,6 +14,7 @@ from config.settings import (
 
 from alerts.alert_manager import save_alert as save_log_alert
 from database.database_manager import save_alert as save_database_alert
+from analyzer.risk_scoring import calculate_risk_score
 
 
 class IPBehaviorAnalyzer:
@@ -98,9 +99,10 @@ class IPBehaviorAnalyzer:
         source_ip,
         destination_ip,
         description,
-        risk_score,
         current_time,
     ):
+        """Generate an alert using the central risk-scoring function."""
+
         key = (source_ip, alert_type)
         last_alert = self.last_alert_times.get(key)
 
@@ -111,6 +113,13 @@ class IPBehaviorAnalyzer:
                 return None
 
         self.last_alert_times[key] = current_time
+
+        # Calculate risk consistently across all detection modules.
+        risk_score = calculate_risk_score(
+            severity,
+            alert_type,
+            description,
+        )
 
         alert_data = {
             "severity": severity,
@@ -210,7 +219,6 @@ class IPBehaviorAnalyzer:
                     f"{packet_count} packets within "
                     f"{self.window_seconds} seconds"
                 ),
-                30,
                 current_time,
             )
 
@@ -229,7 +237,6 @@ class IPBehaviorAnalyzer:
                     f"{len(unique_ports)} unique destination ports "
                     f"within {self.window_seconds} seconds"
                 ),
-                40,
                 current_time,
             )
 
@@ -248,7 +255,6 @@ class IPBehaviorAnalyzer:
                     f"{len(unique_destinations)} unique destination IPs "
                     f"within {self.window_seconds} seconds"
                 ),
-                30,
                 current_time,
             )
 

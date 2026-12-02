@@ -525,9 +525,54 @@ def test_port_scan_alert_metadata_and_risk_score(analyzer):
     assert alert["alert_type"] == "Port Scan Behaviour"
     assert alert["source_ip"] == "192.168.1.10"
     assert alert["destination_ip"] == "192.168.1.20"
-    assert alert["risk_score"] == 40
+    assert alert["risk_score"] == 85
     assert "3 unique destination ports" in alert["description"]
 
+
+def test_high_packet_rate_uses_central_risk_score(analyzer):
+    """Verify high packet-rate alerts use the central risk score."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    packet = (
+        IP(src="192.168.1.10", dst="192.168.1.20")
+        / UDP(dport=53)
+    )
+
+    for _ in range(3):
+        analyzer.process_packet(packet, current_time=now)
+
+    alert = next(
+        alert for alert in analyzer.generated_alerts
+        if alert["alert_type"] == "High Packet Rate"
+    )
+
+    assert alert["risk_score"] == 75
+
+
+def test_host_scan_uses_central_risk_score(analyzer):
+    """Verify host-scan alerts use the central risk score."""
+
+    now = datetime(2026, 1, 1, 12, 0, 0)
+
+    for destination in (
+        "192.168.1.20",
+        "192.168.1.21",
+        "192.168.1.22",
+    ):
+        packet = (
+            IP(src="192.168.1.10", dst=destination)
+            / UDP(dport=53)
+        )
+
+        analyzer.process_packet(packet, current_time=now)
+
+    alert = next(
+        alert for alert in analyzer.generated_alerts
+        if alert["alert_type"] == "Host Scan Behaviour"
+    )
+
+    assert alert["risk_score"] == 50
 
 def test_expired_cooldown_does_not_block_new_alert(analyzer):
     """An expired cooldown must allow a new alert before periodic cleanup."""
