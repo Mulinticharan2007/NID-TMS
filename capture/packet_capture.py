@@ -4,7 +4,10 @@ from datetime import datetime
 from pathlib import Path
 import sys
 import time
-import msvcrt
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -48,77 +51,52 @@ ip_behavior_analyzer = IPBehaviorAnalyzer()
 # Packet processing callback
 # ============================================================
 
-def show_packet(packet):
+def show_packet(packet, verbose=True):
     global last_save_time
 
-    # 1. Update aggregate traffic statistics.
     try:
         process_packet(packet)
-
     except Exception as error:
         print(f"Traffic statistics processing error: {error}")
 
-    # 2. Save packet metadata for the dashboard.
     try:
         save_packet(packet)
-
     except Exception as error:
         print(f"Traffic record save error: {error}")
 
-    # 3. Run existing intrusion detection.
     try:
         detect_suspicious(packet)
-
     except Exception as error:
         print(f"Intrusion detection error: {error}")
 
-    # 4. Run IP-based behaviour analysis.
     try:
         new_alerts = ip_behavior_analyzer.process_packet(packet)
-
-        for alert in new_alerts:
-            print(
-                f"[IP BEHAVIOUR ALERT] "
-                f"[{alert['severity']}] "
-                f"{alert['alert_type']} | "
-                f"Source: {alert['source_ip']} | "
-                f"{alert['description']}"
-            )
-
+        if verbose:
+            for alert in new_alerts:
+                print(
+                    f"[IP BEHAVIOUR ALERT] [{alert['severity']}] "
+                    f"{alert['alert_type']} | Source: {alert['source_ip']} | "
+                    f"{alert['description']}"
+                )
     except Exception as error:
         print(f"IP behaviour analysis error: {error}")
 
-    # 5. Display captured packet information.
-    try:
-        timestamp = datetime.now().strftime("%H:%M:%S")
+    if verbose:
+        try:
+            timestamp = datetime.now().strftime("%H:%M:%S")
+            print(f"[{timestamp}] {packet.summary()} | Size: {len(packet)} bytes")
+        except Exception as error:
+            print(f"Packet display error: {error}")
 
-        print(
-            f"[{timestamp}] "
-            f"{packet.summary()} "
-            f"| Size: {len(packet)} bytes"
-        )
-
-    except Exception as error:
-        print(f"Packet display error: {error}")
-        timestamp = datetime.now().strftime("%H:%M:%S")
-
-    # 6. Save traffic statistics every 5 seconds.
     try:
         current_time = time.time()
-
         if current_time - last_save_time >= SAVE_INTERVAL:
             save_stats()
             last_save_time = current_time
-
-            print(
-                f"[{timestamp}] "
-                "Traffic statistics updated."
-            )
-
+            if verbose:
+                print(f"[{datetime.now().strftime('%H:%M:%S')}] Traffic statistics updated.")
     except Exception as error:
         print(f"Traffic statistics save error: {error}")
-
-
 # ============================================================
 # Main monitoring application
 # ============================================================
@@ -186,7 +164,7 @@ def main():
                 last_detection_cleanup_time = current_time
 
             # 3. Check whether the user pressed Q.
-            if msvcrt.kbhit():
+            if msvcrt and msvcrt.kbhit():
                 key = msvcrt.getwch()
 
                 if key.lower() == "q":

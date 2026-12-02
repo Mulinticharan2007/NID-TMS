@@ -109,6 +109,7 @@ NID-TMS/
 │   └── traffic_stats.py
 │
 ├── capture/
+│   ├── monitor_service.py
 │   └── packet_capture.py
 │
 ├── config/
@@ -202,6 +203,15 @@ Start the FastAPI application using:
 python -m uvicorn main:app --reload
 ```
 
+When FastAPI starts, NID-TMS starts its packet monitor in the background. Traffic, packet metrics and alerts refresh every second in the dashboard. The packet table is also refreshed every second. Do not start the standalone capture script at the same time, because that would capture and store packets twice. Live capture may require administrator privileges and a working Npcap installation on Windows.
+
+To select a different adapter in PowerShell, set `NID_NETWORK_INTERFACE` before starting Uvicorn:
+
+```powershell
+$env:NID_NETWORK_INTERFACE = "Your adapter name"
+python -m uvicorn main:app --reload
+```
+
 Open the dashboard in your browser:
 
 ```text
@@ -258,6 +268,7 @@ python -m pytest .\tests\test_pdf_report_generator.py -v
 - Packet capture may require administrator privileges.
 - Do not use this project to monitor networks without authorization.
 - Detection results are rule-based indicators and do not prove that an attack has occurred.
+- Behaviour rules can flag suspicious traffic patterns, but they cannot identify every unknown or zero-day vulnerability. Use a dedicated vulnerability scanner for vulnerability assessment.
 - Investigate alerts before treating an IP address or activity as malicious.
 - Avoid sharing captured traffic containing sensitive information.
 - IPv6 packets are included in traffic monitoring and statistics, but current intrusion-detection rules primarily process IPv4 packets. IPv6-specific intrusion detection is a future improvement.

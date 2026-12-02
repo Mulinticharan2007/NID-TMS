@@ -183,6 +183,16 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
 .chart-panel { margin:0; padding:12px 13px 9px; }
 .chart-head { min-height:35px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 .chart-head .panel-sub { margin-top:4px; }
+.signal-symbol.green { color:var(--green); }
+.sound-toggle { padding:7px 9px; border-color:#5b3d3b; color:#ffb1a9; background:#241b2a; font-size:9px; white-space:nowrap; }
+.sound-toggle.on { color:#bff6dc; border-color:#26624e; background:#122b28; }
+.toast-stack { position:fixed; z-index:50; right:18px; bottom:18px; display:grid; gap:8px; width:min(360px,calc(100vw - 36px)); }
+.alert-toast { display:grid; grid-template-columns:7px minmax(0,1fr) 24px; gap:10px; padding:12px; border:1px solid #71384a; border-radius:10px; background:rgba(27,20,35,.97); box-shadow:0 14px 38px rgba(0,0,0,.45); animation:toast-in .2s ease-out; }
+.alert-toast-mark { width:7px; height:7px; margin-top:4px; border-radius:50%; background:var(--red); box-shadow:0 0 12px var(--red); }
+.alert-toast strong { display:block; color:#ff9aaa; font-size:10px; }
+.alert-toast p { margin:5px 0 0; color:#c7b9c7; font-size:9px; line-height:1.5; overflow-wrap:anywhere; }
+.alert-toast button { padding:1px; border:0; background:transparent; color:#a9a0b2; font-size:15px; }
+@keyframes toast-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 .chart-tag { flex:none; padding:4px 6px; border-radius:5px; border:1px solid #2b3a55; color:#91a5c3; background:#131e32; font-size:7px; font-weight:800; letter-spacing:.7px; }
 .cyan-tag { color:#58d7df; } .blue-tag { color:#83b4ff; } .red-tag { color:#ff8b9b; } .purple-tag { color:#c19aff; }
 .chart-value-line { display:flex; align-items:baseline; gap:7px; margin:8px 0 -4px; }
@@ -280,6 +290,7 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
     </div>
     <div class="actions">
         <span class="status" id="connectionStatus">Checking server</span>
+        <button type="button" id="soundToggle" class="sound-toggle" aria-pressed="false">Enable alarm sound</button>
         <div class="clock"><strong id="dashboardClock">--:--:--</strong><small id="dashboardDate">Local time</small></div>
         <button type="button" id="refreshButton" onclick="refreshDashboard()">Refresh</button>
     </div>
@@ -302,6 +313,7 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
             <div class="panel-head"><div><div class="panel-title">Monitoring Signals</div><div class="panel-sub">Observed status from the local API and stored records</div></div></div>
             <div class="signal-list">
                 <div class="signal-row"><span class="signal-symbol blue">+</span><div class="signal-copy"><strong>Dashboard API</strong><small id="apiSignalDetail">Checking connection</small></div><b id="apiSignalValue" class="signal-state">Checking</b></div>
+                <div class="signal-row"><span class="signal-symbol green">●</span><div class="signal-copy"><strong>Packet capture</strong><small id="captureSignalDetail">Starting monitor</small></div><b id="captureSignalValue" class="signal-state">Starting</b></div>
                 <div class="signal-row"><span class="signal-symbol cyan">~</span><div class="signal-copy"><strong>Packet freshness</strong><small id="packetSignalDetail">Waiting for packet records</small></div><b id="packetSignalValue" class="signal-state">No data</b></div>
                 <div class="signal-row"><span class="signal-symbol orange">!</span><div class="signal-copy"><strong>Latest alert</strong><small id="alertSignalDetail">No alert records loaded</small></div><b id="alertSignalValue" class="signal-state">--</b></div>
             </div>
@@ -332,7 +344,7 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
 
         <section class="chart-grid">
             <article class="panel chart-panel">
-                <div class="chart-head"><div><div class="panel-title">Live Packet Rate</div><div class="panel-sub">Packets per minute from successive API samples</div></div><span class="chart-tag cyan-tag">LIVE</span></div>
+                <div class="chart-head"><div><div class="panel-title">Live Packet Rate</div><div class="panel-sub">Packets per minute, sampled every second</div></div><span class="chart-tag cyan-tag">LIVE</span></div>
                 <div class="chart-value-line"><strong id="currentPpm">--</strong><span>packets/min</span></div>
                 <svg class="monitor-chart" id="trafficTrendChart" viewBox="0 0 640 220" role="img" aria-label="Live packet rate trend"></svg>
                 <div class="chart-foot"><span>Polling interval: 5 seconds</span><span id="overviewTrafficUpdated">Waiting for traffic data</span></div>
@@ -527,6 +539,7 @@ footer { padding:9px 2px 2px; color:#677995; font-size:9px; line-height:1.65; }
 </main>
 </div>
 
+<div class="toast-stack" id="alertToasts" aria-live="assertive" aria-atomic="false"></div>
 <script>
 "use strict";
 
@@ -536,6 +549,11 @@ let alertsLoaded = false;
 let trafficLoaded = false;
 let alertsLoading = false;
 let trafficLoading = false;
+let monitorLoading = false;
+let knownAlertIds = new Set();
+let alertSoundEnabled = false;
+let alertAudioContext = null;
+let lastHighAlertSoundAt = 0;
 
 function updateDashboardClock() {
     const now = new Date();
@@ -597,7 +615,7 @@ function setupSidebarNavigation() {
     });
 
     byId("settingsButton").addEventListener("click", () => {
-        alert("NID-TMS settings\n\nAlerts refresh every 15 seconds.\nTraffic refreshes every 5 seconds.\nAPI endpoints: /alerts and /traffic.");
+        alert("NID-TMS settings\n\nAlerts and packet metrics refresh every second.\nThe packet table refreshes every second.\nAPI endpoints: /alerts, /monitoring and /traffic.");
     });
 }
 
@@ -727,31 +745,30 @@ function updateProtocolRings(stats) {
     });
 }
 
-function updateNetworkSnapshot(stats, traffic) {
+function updateNetworkSnapshot(stats, traffic, monitor = {}) {
     byId("overviewPackets").textContent = Number(stats.total_packets||0).toLocaleString();
     byId("overviewIPv4").textContent = Number(stats.ipv4_packets||0).toLocaleString();
     byId("overviewIPv6").textContent = Number(stats.ipv6_packets||0).toLocaleString();
     byId("overviewTCP").textContent = Number(stats.tcp_packets||0).toLocaleString();
     byId("overviewUDP").textContent = Number(stats.udp_packets||0).toLocaleString();
     byId("overviewBytes").textContent = Number(stats.total_bytes||0).toLocaleString() + " B";
+    byId("overviewLiveBytes").textContent = Number(stats.total_bytes||0).toLocaleString() + " bytes";
 
-    const latest = traffic[0];
     const state = byId("packetSignalValue");
     const detail = byId("packetSignalDetail");
-    if (!latest) {
+    const lastPacket = monitor.last_packet_at || (traffic[0] && traffic[0].timestamp);
+    if (!lastPacket) {
         state.textContent = "No data";
-        detail.textContent = "No packet records returned";
+        detail.textContent = "No packet has been captured yet";
         state.style.color = "var(--muted)";
         return;
     }
-    const date = new Date(String(latest.timestamp||"").replace(" ","T"));
+    const date = new Date(String(lastPacket).replace(" ","T"));
     const validDate = Number.isFinite(date.getTime());
     const ageSeconds = validDate ? Math.max(0,(Date.now()-date.getTime())/1000) : Infinity;
     state.textContent = ageSeconds < 60 ? "Recent" : "Stale";
     state.style.color = ageSeconds < 60 ? "var(--green)" : "var(--orange)";
-    detail.textContent = validDate
-        ? "Last packet " + date.toLocaleTimeString()
-        : "Latest packet timestamp unavailable";
+    detail.textContent = validDate ? "Last packet " + date.toLocaleTimeString() : "Packet timestamp unavailable";
 }
 
 function renderAlertFeed() {
@@ -828,6 +845,150 @@ function updateLatestAlertSignal() {
     byId("alertSignalValue").style.color = latest
         ? (severityClass(latest.severity) === "high" ? "var(--red)" : severityClass(latest.severity) === "medium" ? "var(--orange)" : "var(--green)")
         : "var(--muted)";
+}
+
+function alertIdentity(alert) {
+    return alert.id !== undefined && alert.id !== null
+        ? String(alert.id)
+        : [alert.timestamp,alert.alert_type,alert.description].join("|");
+}
+
+function playHighAlertSound() {
+    if (!alertSoundEnabled || !alertAudioContext) return;
+    if (Date.now() - lastHighAlertSoundAt < 1800) return;
+    lastHighAlertSoundAt = Date.now();
+    const context = alertAudioContext;
+    const startAt = context.currentTime;
+    [880,660,880].forEach((frequency,index) => {
+        const start = startAt + index * .22;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency,start);
+        gain.gain.setValueAtTime(.0001,start);
+        gain.gain.exponentialRampToValueAtTime(.2,start+.018);
+        gain.gain.exponentialRampToValueAtTime(.0001,start+.16);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(start+.17);
+    });
+}
+
+async function toggleAlertSound() {
+    const button = byId("soundToggle");
+    if (alertSoundEnabled) {
+        alertSoundEnabled = false;
+        button.classList.remove("on");
+        button.setAttribute("aria-pressed","false");
+        button.textContent = "Enable alarm sound";
+        return;
+    }
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+        alert("This browser does not support web audio alerts.");
+        return;
+    }
+    try {
+        alertAudioContext = alertAudioContext || new AudioContextClass();
+        await alertAudioContext.resume();
+        alertSoundEnabled = true;
+        button.classList.add("on");
+        button.setAttribute("aria-pressed","true");
+        button.textContent = "Alarm sound on";
+        if ("Notification" in window && Notification.permission === "default") {
+            await Notification.requestPermission();
+        }
+    } catch (error) {
+        console.error("Unable to enable alert sound:",error);
+        alert("The browser could not enable alarm sound. Check site audio permissions.");
+    }
+}
+
+function showHighAlertNotification(alert) {
+    playHighAlertSound();
+    const stack = byId("alertToasts");
+    const toast = document.createElement("div");
+    toast.className = "alert-toast";
+    const mark = document.createElement("span");
+    mark.className = "alert-toast-mark";
+    const content = document.createElement("div");
+    const heading = document.createElement("strong");
+    heading.textContent = String(alert.severity||"HIGH").toUpperCase() + " SECURITY ALERT";
+    const description = document.createElement("p");
+    description.textContent = safeText(alert.alert_type,"Threat detected") + ": " + safeText(alert.description,"Review the alert log.");
+    content.append(heading,description);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.setAttribute("aria-label","Dismiss alert notification");
+    close.textContent = "x";
+    close.addEventListener("click",() => toast.remove());
+    toast.append(mark,content,close);
+    stack.prepend(toast);
+    while (stack.children.length > 4) stack.lastElementChild.remove();
+    window.setTimeout(() => toast.remove(),10000);
+
+    if ("Notification" in window && Notification.permission === "granted") {
+        const notification = new Notification(heading.textContent, {
+            body:description.textContent,
+            tag:"nid-tms-alert-" + alertIdentity(alert),
+            renotify:false
+        });
+        notification.onclick = () => window.focus();
+    }
+}
+
+function detectNewHighAlerts(received) {
+    const initialLoad = !alertsLoaded;
+    received.forEach(alert => {
+        const id = alertIdentity(alert);
+        if (!knownAlertIds.has(id)) {
+            knownAlertIds.add(id);
+            const severity = String(alert.severity||"").toUpperCase();
+            if (!initialLoad && (severity === "HIGH" || severity === "CRITICAL")) {
+                showHighAlertNotification(alert);
+            }
+        }
+    });
+    if (knownAlertIds.size > 5000) {
+        knownAlertIds = new Set(received.slice(0,2500).map(alertIdentity));
+    }
+}
+
+async function loadMonitorStatus() {
+    if (monitorLoading) return;
+    monitorLoading = true;
+    try {
+        const response = await fetch("/monitoring", {
+            headers:{"Accept":"application/json"}, cache:"no-store"
+        });
+        if (!response.ok) throw new Error("Monitoring API returned HTTP " + response.status);
+        const data = await response.json();
+        const stats = data.stats || {};
+        recordTrafficSample(stats);
+        updateProtocolRings(stats);
+        updateNetworkSnapshot(stats,allTraffic,data);
+
+        const state = String(data.status||"unknown").toLowerCase();
+        const value = byId("captureSignalValue");
+        const detail = byId("captureSignalDetail");
+        const labels = {monitoring:"Monitoring",starting:"Starting",retrying:"Retrying",error:"Capture error",stopped:"Stopped"};
+        value.textContent = labels[state] || "Unavailable";
+        value.style.color = state === "monitoring" ? "var(--green)" : state === "error" ? "var(--red)" : "var(--orange)";
+        if (data.last_error) {
+            detail.textContent = String(data.last_error);
+        } else if (data.last_packet_at) {
+            detail.textContent = String(data.interface||"Network adapter") + " | " + Number(data.packets_seen||0).toLocaleString() + " packets seen";
+        } else {
+            detail.textContent = String(data.interface||"Network adapter") + " | waiting for packets";
+        }
+    } catch (error) {
+        byId("captureSignalValue").textContent = "Unavailable";
+        byId("captureSignalValue").style.color = "var(--red)";
+        byId("captureSignalDetail").textContent = "Start or restart the FastAPI app to enable capture";
+    } finally {
+        monitorLoading = false;
+    }
 }
 
 function classifyAlert(alert) {
@@ -995,6 +1156,7 @@ async function loadAlerts() {
             throw new Error("API response does not contain an alerts array");
         }
 
+        detectNewHighAlerts(received);
         allAlerts = received;
         alertsLoaded = true;
         byId("apiSignalValue").textContent = "Online";
@@ -1132,14 +1294,10 @@ async function loadTraffic() {
 
         const stats = data.stats || {};
         const lifetime = data.lifetime_traffic || {};
-        recordTrafficSample(stats);
-        updateProtocolRings(stats);
-        updateNetworkSnapshot(stats, allTraffic);
         renderPacketSizes();
 
         byId("trafficBytes").textContent = safeText(stats.total_bytes, 0);
         byId("overviewLiveBytes").textContent = Number(stats.total_bytes||0).toLocaleString() + " bytes";
-        byId("overviewTrafficUpdated").textContent = "Updated " + new Date().toLocaleTimeString();
 
         byId("lifetimeTotalPackets").textContent = safeText(lifetime.total_packets, 0);
         byId("lifetimeIPv4").textContent = safeText(lifetime.ipv4_packets, 0);
@@ -1291,6 +1449,7 @@ byId("trafficSearch").addEventListener("input",renderTraffic);
 byId("protocolFilter").addEventListener("change",renderTraffic);
 
 setupSidebarNavigation();
+byId("soundToggle").addEventListener("click",toggleAlertSound);
 updateDashboardClock();
 setInterval(updateDashboardClock,1000);
 byId("allAlertsButton").addEventListener("click", () => {
@@ -1299,9 +1458,11 @@ byId("allAlertsButton").addEventListener("click", () => {
     document.querySelectorAll(".nav-item[data-target]").forEach(nav => nav.classList.toggle("active", nav.dataset.target === "alertsView"));
 });
 loadAlerts();
+loadMonitorStatus();
 loadTraffic();
-setInterval(loadAlerts,15000);
-setInterval(loadTraffic,5000);
+setInterval(loadAlerts,1000);
+setInterval(loadMonitorStatus,1000);
+setInterval(loadTraffic,1000);
 </script>
 </body>
 </html>

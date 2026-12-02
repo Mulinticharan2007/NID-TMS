@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import os
 
 
 # Project root directory
@@ -18,7 +19,10 @@ ALERT_FILE = BASE_DIR / "alerts" / "security_alerts.log"
 CAPTURE_TIMEOUT = 10
 
 # Network interface used for packet capture
-NETWORK_INTERFACE = "MediaTek Wi-Fi 6 MT7921 Wireless LAN Card"
+NETWORK_INTERFACE = os.getenv(
+    "NID_NETWORK_INTERFACE",
+    "MediaTek Wi-Fi 6 MT7921 Wireless LAN Card",
+)
 
 
 # Detection thresholds

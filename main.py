@@ -1,7 +1,9 @@
-﻿
+
 from pathlib import Path
+from contextlib import asynccontextmanager
 import json
 import sqlite3
+import time
 from typing import Any
 
 from fastapi import FastAPI
@@ -9,6 +11,8 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from analyzer.risk_scoring import calculate_risk_score as _calculate_risk_score
 from analyzer.traffic_stats import get_stats as get_lifetime_traffic_stats
+from analyzer.traffic_stats import traffic_stats as current_session_traffic_stats
+from capture.monitor_service import packet_monitor
 from database.traffic_store import get_recent_packets
 
 
@@ -16,16 +20,29 @@ from database.traffic_store import get_recent_packets
 # NID-TMS - Network Intrusion Detection & Monitoring
 # --------------------------------------------------
 
+@asynccontextmanager
+async def lifespan(app):
+    packet_monitor.start()
+    try:
+        yield
+    finally:
+        packet_monitor.stop()
+
+
 app = FastAPI(
     title="NID-TMS",
     description="Network Intrusion Detection and Real-Time Traffic Monitoring System",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
 DASHBOARD_FILE = BASE_DIR / "dashboard" / "index.html"
 DATABASE_DIR = BASE_DIR / "database"
 TRAFFIC_STATS_FILE = DATABASE_DIR / "traffic_stats.json"
+LIFETIME_STATS_CACHE_SECONDS = 30
+_lifetime_stats_cache = None
+_lifetime_stats_cache_at = 0.0
 
 
 # --------------------------------------------------
@@ -231,14 +248,22 @@ def load_traffic_stats() -> dict[str, int]:
 
 
 def load_lifetime_traffic_stats() -> dict[str, int]:
-    """Calculate lifetime traffic totals from SQLite."""
+    """Calculate lifetime traffic totals and cache them briefly."""
+
+    global _lifetime_stats_cache, _lifetime_stats_cache_at
+    now = time.monotonic()
+    if (
+        _lifetime_stats_cache is not None
+        and now - _lifetime_stats_cache_at < LIFETIME_STATS_CACHE_SECONDS
+    ):
+        return dict(_lifetime_stats_cache)
 
     try:
-        return get_lifetime_traffic_stats()
-
+        _lifetime_stats_cache = get_lifetime_traffic_stats()
+        _lifetime_stats_cache_at = now
+        return dict(_lifetime_stats_cache)
     except (sqlite3.Error, OSError) as error:
         print(f"Lifetime traffic statistics error: {error}")
-
         return {
             "total_packets": 0,
             "ipv4_packets": 0,
@@ -251,8 +276,6 @@ def load_lifetime_traffic_stats() -> dict[str, int]:
             "total_bytes": 0,
         }
 
-
-# --------------------------------------------------
 # Dashboard and health
 # --------------------------------------------------
 
@@ -282,12 +305,22 @@ def health():
         "application": "NID-TMS",
         "dashboard_found": DASHBOARD_FILE.is_file(),
         "database_files_found": len(discover_databases()),
+        "capture_status": packet_monitor.snapshot()["status"],
     }
 
 
 # --------------------------------------------------
 # API endpoints
 # --------------------------------------------------
+
+@app.get("/monitoring")
+def monitoring_endpoint():
+    """Return current capture state and one-second session counters."""
+    return {
+        **packet_monitor.snapshot(),
+        "stats": dict(current_session_traffic_stats),
+    }
+
 
 @app.get("/alerts")
 def alerts_endpoint():
