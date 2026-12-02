@@ -537,6 +537,48 @@ function updateSummary() {
     byId("mediumBar").style.width = (total ? medium / total * 100 : 0) + "%";
     byId("lowBar").style.width = (total ? low / total * 100 : 0) + "%";
 
+    const riskValues = [];
+
+    allAlerts.forEach(alert => {
+        const rawRisk = alert.risk === undefined ? 0 : alert.risk;
+
+        if (
+            rawRisk === null ||
+            (typeof rawRisk === "string" && rawRisk.trim() === "")
+        ) {
+            return;
+        }
+
+        const risk = Number(rawRisk);
+
+        if (Number.isFinite(risk)) {
+            riskValues.push(risk);
+        }
+    });
+
+    let averageRisk = 0;
+
+    if (riskValues.length) {
+        const average =
+            riskValues.reduce((sum, risk) => sum + risk, 0) /
+            riskValues.length;
+
+        const lower = Math.floor(average);
+        const fraction = average - lower;
+
+        // Match Python's round-to-nearest, ties-to-even behavior.
+        averageRisk = fraction < 0.5
+            ? lower
+            : fraction > 0.5
+                ? lower + 1
+                : lower % 2 === 0
+                    ? lower
+                    : lower + 1;
+    }
+
+    byId("riskScore").textContent =
+        Math.max(0, Math.min(100, averageRisk)) + "/100";
+
     const categories = {
         "Port Scan":0,
         "SYN Anomaly":0,
@@ -598,30 +640,6 @@ async function loadAlerts() {
     }
 }
 
-async function loadRiskScore() {
-    const riskElement = byId("riskScore");
-
-    try {
-        const response = await fetch("/stats", {
-            headers: {"Accept": "application/json"},
-            cache: "no-store"
-        });
-
-        if (!response.ok) {
-            throw new Error("Stats API returned HTTP " + response.status);
-        }
-
-        const stats = await response.json();
-        const risk = Number(stats.risk_score);
-
-        riskElement.textContent = Number.isFinite(risk)
-            ? Math.max(0, Math.min(100, risk)) + "/100"
-            : "N/A";
-    } catch (error) {
-        console.error("Unable to load risk score:", error);
-        riskElement.textContent = "N/A";
-    }
-}
 
 function getFilteredAlerts() {
     const search = byId("searchInput").value.trim().toLowerCase();
@@ -867,7 +885,7 @@ async function refreshDashboard() {
     button.disabled = true;
     button.textContent = "Refreshing...";
     try {
-        await Promise.all([loadAlerts(),loadTraffic(),loadRiskScore()]);
+        await Promise.all([loadAlerts(),loadTraffic()]);
     } finally {
         button.disabled = false;
         button.textContent = "Refresh Dashboard";
@@ -882,9 +900,7 @@ byId("protocolFilter").addEventListener("change",renderTraffic);
 setupSidebarNavigation();
 loadAlerts();
 loadTraffic();
-loadRiskScore();
 setInterval(loadAlerts,15000);
-setInterval(loadRiskScore,15000);
 setInterval(loadTraffic,5000);
 </script>
 </body>
